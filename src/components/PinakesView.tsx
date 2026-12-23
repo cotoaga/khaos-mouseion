@@ -73,7 +73,7 @@ export default function PinakesView() {
     return data.books.filter(b => {
       const tOk = b.themes.length === 0 || b.themes.some(t => selThemes.has(t));
       const cOk = !b.category || selCats.has(b.category);
-      const mOk = !b.medium || selMeds.has(b.medium);
+      const mOk = !b.medium || b.medium.split('|').some(m => selMeds.has(m));
       return tOk && cOk && mOk;
     });
   }, [data, selThemes, selCats, selMeds]);

@@ -28,7 +28,10 @@ npm run dev
 
 ## Data
 
-`data/library_enriched_v1_1.csv` — 1,465 books, source of truth (v1.1)
-`data/library_taxonomy_v1_1.md` — taxonomy schema (v1.1)
+`data/library_enriched_v1_2.csv` — 1,341 works, source of truth (v1.2). One row per work; `Medium` is `|`-joined.
+`data/library_taxonomy_v1_2.md` — taxonomy (v1.2). Only the deltas; the rest carries over from `library_taxonomy_v1_1.md`.
+
+`npm run generate` (Node ≥ 22.18) builds `public/pinakes.json` and `public/taxonomy.json`. Cynefin and tetrahedron weights are derived in `src/lib/taxonomy.ts`, never stored.
+`npm run validate:catalog` lists every value outside the taxonomy. It reports only; `-- --fail` exits non-zero.
 
 UI for browsing is v2. Data is warehoused and version-controlled in v1.

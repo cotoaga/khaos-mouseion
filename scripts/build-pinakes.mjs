@@ -1,55 +1,38 @@
-import { readFileSync, writeFileSync } from 'fs';
+import { writeFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
+import {
+  CATEGORIES, TAXONOMY_VERSION, THEMES, deriveCynefin, deriveTetra, splitMedium,
+} from '../src/lib/taxonomy.ts';
+import { readCatalog, validateCatalog } from './validate-catalog.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const csvPath = join(__dirname, '../data/library_enriched_v1_1.csv');
 const outPath = join(__dirname, '../public/pinakes.json');
+const taxonomyPath = join(__dirname, '../public/taxonomy.json');
 
-function parseCSV(raw) {
-  const lines = raw.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n').filter(l => l.trim());
-  const result = [];
-  for (const line of lines) {
-    const fields = [];
-    let cur = '';
-    let inQ = false;
-    for (let i = 0; i < line.length; i++) {
-      const ch = line[i];
-      if (ch === '"') { inQ = !inQ; }
-      else if (ch === ',' && !inQ) { fields.push(cur); cur = ''; }
-      else { cur += ch; }
-    }
-    fields.push(cur);
-    result.push(fields.map(f => f.trim()));
-  }
-  return result;
-}
-
-const raw = readFileSync(csvPath, 'utf8');
-const rows = parseCSV(raw);
-const [headers, ...dataRows] = rows;
-
-const books = [];
+const catalog = readCatalog();
 const themes = new Set();
 const categories = new Set();
 const mediums = new Set();
 
-for (const fields of dataRows) {
-  const row = Object.fromEntries(headers.map((h, i) => [h, fields[i] ?? '']));
-  const bookThemes = [row.Theme1, row.Theme2, row.Theme3, row.Theme4, row.Theme5].filter(Boolean);
-  bookThemes.forEach(t => themes.add(t));
-  if (row.Category) categories.add(row.Category);
-  if (row.Medium) mediums.add(row.Medium);
-  books.push({
-    title: row.Title,
-    author: row.Author,
-    released: row.Released,
-    read: row.Purchased,
-    medium: row.Medium,
-    category: row.Category,
-    themes: bookThemes,
-  });
-}
+const books = catalog.map(b => {
+  b.themes.forEach(t => themes.add(t));
+  if (b.category) categories.add(b.category);
+  splitMedium(b.medium).forEach(m => mediums.add(m));
+  return {
+    title: b.title,
+    author: b.author,
+    released: b.released,
+    read: b.read,
+    medium: b.medium,
+    type: b.type,
+    category: b.category,
+    methodology: b.methodology,
+    themes: b.themes,
+    cynefin: deriveCynefin(b),
+    tetra: deriveTetra(b),
+  };
+});
 
 const output = {
   books,
@@ -61,4 +44,9 @@ const output = {
 };
 
 writeFileSync(outPath, JSON.stringify(output));
+writeFileSync(taxonomyPath, JSON.stringify({ version: TAXONOMY_VERSION, categories: CATEGORIES, themes: THEMES }));
 console.log(`pinakes.json: ${books.length} books · ${themes.size} themes · ${categories.size} categories · ${mediums.size} mediums`);
+
+// Report only (COT-291). Flips to a failing build once the data is clean and the rulings are in.
+const violations = validateCatalog(catalog).filter(f => f.level === 'violation').length;
+if (violations) console.warn(`taxonomy v${TAXONOMY_VERSION}: ${violations} violations — npm run validate:catalog`);
