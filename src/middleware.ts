@@ -10,7 +10,7 @@ import { getTier } from '@/lib/tiers';
  * address to that depth's prerendered page or catalog under /depth. Nothing else may choose.
  */
 const PREFIX = 'depth';
-const SAME_FOR_ALL = ['/taxonomy.json', '/cyril', '/_next'];
+const SAME_FOR_ALL = /^\/(?:taxonomy\.json|cyril|_next\/image|_next\/static\/.+)$/;
 const OWNER_ONLY = ['/pinakes', '/topology', '/collection'];
 
 const openBooks = new Set<string>(visitorSlugs);
@@ -42,7 +42,14 @@ function libraryPath(pathname: string): string | null {
   return known ? `/${kind}/${encodeURIComponent(name)}` : null;
 }
 
-async function answer(request: NextRequest): Promise<NextResponse> {
+/** True for the internal prefix in any spelling, and for every address that climbs with `..`. */
+const isOffLimits = (plain: string) =>
+  plain.toLowerCase().split(/[\\/]/).some(segment => segment === PREFIX || segment === '..');
+
+const notFound = (request: NextRequest) => NextResponse.rewrite(new URL('/not-found', request.nextUrl.origin));
+
+/** `plain` is the decoded address and has passed the guard. Every comparison uses it. */
+async function answer(request: NextRequest, plain: string): Promise<NextResponse> {
   const { pathname, search, searchParams, origin } = request.nextUrl;
   // Only the search text travels on: no other parameter can reach the internal route.
   const rewrite = (path: string) => {
@@ -51,10 +58,6 @@ async function answer(request: NextRequest): Promise<NextResponse> {
     if (query) url.searchParams.set('q', query);
     return NextResponse.rewrite(url);
   };
-  const notFound = () => rewrite('/not-found');
-
-  const plain = decoded(pathname);
-  if (plain === null || plain.toLowerCase().split(/[\\/]/).includes(PREFIX)) return notFound();
 
   const claims = await verifySessionCookies(request.cookies.getAll());
   const depth = getTier(claims);
@@ -63,28 +66,31 @@ async function answer(request: NextRequest): Promise<NextResponse> {
   if (depth === 'visitor' && searchParams.has('signin')) {
     return NextResponse.redirect(buildLoginRedirect(pathname, origin));
   }
-  if (under(pathname, OWNER_ONLY)) {
+  if (under(plain, OWNER_ONLY)) {
     if (depth === 'owner') return NextResponse.next();
-    return depth === 'visitor' ? rewrite(`/${PREFIX}/closed`) : notFound();
+    return depth === 'visitor' ? rewrite(`/${PREFIX}/closed`) : notFound(request);
   }
-  if (pathname === '/' || under(pathname, ['/pinakes.json', '/book', '/theme', '/shelf'])) {
+  if (plain === '/' || under(plain, ['/pinakes.json', '/book', '/theme', '/shelf'])) {
     const path = libraryPath(plain);
-    if (path === null) return notFound();
+    if (path === null) return notFound(request);
     if (depth === 'visitor' && path.startsWith('/book/') && !openBooks.has(path.slice(6))) {
       return rewrite(`/${PREFIX}/closed`);
     }
     return rewrite(`/${PREFIX}/${depth}${path}`);
   }
   // /whoami sends people without a session to the login itself.
-  if (!claims && !under(pathname, ['/whoami'])) {
+  if (!claims && !under(plain, ['/whoami'])) {
     return NextResponse.redirect(buildLoginRedirect(pathname + search, origin));
   }
   return NextResponse.next();
 }
 
 export async function middleware(request: NextRequest) {
-  if (under(request.nextUrl.pathname, SAME_FOR_ALL)) return NextResponse.next();
-  const response = await answer(request);
+  // The guard comes first, for every request. Nothing may pass before it.
+  const plain = decoded(request.nextUrl.pathname);
+  const blocked = plain === null || isOffLimits(plain);
+  if (!blocked && SAME_FOR_ALL.test(plain)) return NextResponse.next();
+  const response = blocked ? notFound(request) : await answer(request, plain);
   response.headers.set('Cache-Control', 'private, no-store');
   return response;
 }
@@ -94,5 +100,7 @@ export const config = {
     '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
     // The prefix again, without the exceptions for static files.
     '/depth/:path*',
+    // And every address that could climb out of an exception: `..`, `%` or a backslash anywhere.
+    '/(.*(?:\\.\\.|%|\\\\).*)',
   ],
 };

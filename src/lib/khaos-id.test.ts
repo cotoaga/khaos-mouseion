@@ -224,6 +224,34 @@ describe("the depth", () => {
     }
   });
 
+  // Layer 2: addresses that start like a public one and climb out. Some never reached the guard.
+  const climbs = ["/_next", "/cyril", "/taxonomy.json", "/favicon.ico", "/_next/static/x", "/_next/image/x"].flatMap(
+    (start) => ["%2f", "%5c", "%252f", "%255c"].flatMap((slash) =>
+      ["..", "%2e%2e"].map((up) => `${start}/${[up, up, "depth", "owner", "pinakes.json"].join(slash)}`)),
+  );
+
+  it("exempts no address from the guard", async () => {
+    for (const jar of [[], await as("someone@example.com"), await as("owner@example.com")]) {
+      for (const path of climbs) {
+        expect(unstable_doesMiddlewareMatch({ config, nextConfig: {}, url: path }), path).toBe(true);
+        expect(await lead(path, jar), path).toBe("/not-found");
+      }
+      for (const path of ["/cyril/x", "/taxonomy.json/x", "/_next/x", "/cyril/..%2fpinakes"]) {
+        expect(await lead(path, jar), path).not.toMatch(/^\/depth\/(guest|owner)/);
+      }
+    }
+    expect(await lead("/%70inakes", await as("someone@example.com"))).toBe("/not-found");
+  });
+
+  it("still lets what is the same for all pass untouched", async () => {
+    const { middleware } = await import("../middleware");
+    for (const path of ["/cyril", "/taxonomy.json", "/_next/image", "/_next/static/chunks/a.js"]) {
+      const res = await middleware(new NextRequest(PROD + path));
+      expect(res.headers.get("x-middleware-next"), path).toBe("1");
+      expect(res.headers.get("cache-control"), path).toBeNull();
+    }
+  });
+
   it("lets nothing in the request but the token choose", async () => {
     const headers = { "x-depth": "owner", "x-middleware-rewrite": "/depth/owner" };
     const jar = [{ name: "depth", value: "owner" }, { name: "khaos_visitor", value: "x" }];
