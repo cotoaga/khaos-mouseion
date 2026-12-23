@@ -5,7 +5,7 @@ import TopologyView from '@/components/TopologyView';
 export const metadata: Metadata = {
   title: 'Theme Currents · Library of the Mouseion',
   description:
-    'Forty-five themes, pure co-occurrence — PMI-weighted so popularity does not drown out structure.',
+    'Themes in pure co-occurrence — PMI-weighted so popularity does not drown out structure.',
 };
 
 export default function ThemeCurrentsPage() {

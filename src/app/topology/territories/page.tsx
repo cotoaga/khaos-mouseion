@@ -5,7 +5,7 @@ import TopologyView from '@/components/TopologyView';
 export const metadata: Metadata = {
   title: 'Territories × Currents · Library of the Mouseion',
   description:
-    'Forty-four categories, forty-five themes — where exclusive territory meets ranked current, filtered to ties stronger than chance.',
+    'Categories and themes — where exclusive territory meets ranked current, filtered to ties stronger than chance.',
 };
 
 export default function TerritoriesCurrentsPage() {
