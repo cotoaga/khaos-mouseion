@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
 import { WorkList } from '@/components/LibraryPage';
-import { books, themes, themeDefinitions } from '@/lib/library';
+import { libraryOf, themeDefinitions } from '@/lib/library';
 
-type Props = { params: Promise<{ name: string }> };
+type Props = { params: Promise<{ depth: string; name: string }> };
 
 export const dynamicParams = false;
 
-export function generateStaticParams() {
-  return themes.map(name => ({ name }));
+export function generateStaticParams({ params }: { params: { depth: string } }) {
+  return libraryOf(params.depth).themes.map(name => ({ name }));
 }
 
 /** Names arrive percent-encoded or plain, depending on who renders. No name holds a `%`. */
@@ -20,8 +20,10 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 export default async function ThemePage(props: Props) {
   const name = await nameOf(props);
+  const { depth } = await props.params;
+  const { books, totals } = libraryOf(depth);
   return (
-    <WorkList kind="theme" name={name} definition={themeDefinitions[name]}
-      works={books.filter(book => book.themes.includes(name))} />
+    <WorkList depth={depth} kind="theme" name={name} definition={themeDefinitions[name]}
+      total={totals.themes[name]} works={books.filter(book => book.themes.includes(name))} />
   );
 }

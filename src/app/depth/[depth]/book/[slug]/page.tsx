@@ -2,26 +2,28 @@ import type { ReactNode } from 'react';
 import type { Metadata } from 'next';
 import { BookCard, Chip } from '@/components/BookCard';
 import { BackLink, LibraryPage } from '@/components/LibraryPage';
-import { books, booksBySlug, weights } from '@/lib/library';
+import { libraryOf } from '@/lib/library';
 import {
   arrivedWith, daysApart, sameAuthor, sameCurrents, sameMethod, writtenInItsTime,
 } from '@/lib/neighbours';
 import type { Book } from '@/lib/search';
 import { splitMedium, type Face } from '@/lib/taxonomy';
 
-type Props = { params: Promise<{ slug: string }> };
+type Props = { params: Promise<{ depth: string; slug: string }> };
 
 const FACES: Face[] = ['business', 'delivery', 'design', 'complexity'];
 
 export const dynamicParams = false;
 
-export function generateStaticParams() {
-  console.log(`book pages: ${booksBySlug.size} works, ${booksBySlug.size} slugs, no collision`);
+export function generateStaticParams({ params }: { params: { depth: string } }) {
+  const { booksBySlug } = libraryOf(params.depth);
+  console.log(`${params.depth} book pages: ${booksBySlug.size} works, ${booksBySlug.size} slugs, no collision`);
   return [...booksBySlug.keys()].map(slug => ({ slug }));
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { title, author } = booksBySlug.get((await params).slug)!;
+  const { depth, slug } = await params;
+  const { title, author } = libraryOf(depth).booksBySlug.get(slug)!;
   return { title: `${title} — KHAOS-Mouseion`, description: `${title} by ${author}, and its neighbours.` };
 }
 
@@ -46,19 +48,21 @@ function Shelf({ title, hint, children }: { title: string; hint?: string; childr
 const card = (book: Book, why?: string) => <BookCard key={book.title + book.author} book={book} why={why} />;
 
 export default async function BookPage({ params }: Props) {
-  const book = booksBySlug.get((await params).slug)!;
+  const { depth, slug } = await params;
+  const { books, booksBySlug, weights } = libraryOf(depth);
+  const book = booksBySlug.get(slug)!;
   // All four weights are zero when no face matches: nothing to show, not four zeros.
   const hasFaces = FACES.some(face => book.tetra[face] > 0);
 
   return (
-    <LibraryPage>
+    <LibraryPage depth={depth}>
       <section>
         <BackLink />
         <h1 className="text-2xl">{book.title}</h1>
         <p className="muted mt-1.5">{book.author}</p>
         <p className="mono my-3 flex flex-wrap gap-x-5 gap-y-1">
           <span>released {book.released || '—'}</span>
-          <span>bought {longDate(book.read)}</span>
+          {book.read && <span>bought {longDate(book.read)}</span>}
           <span>{splitMedium(book.medium).sort().reverse().join(' and ')}</span>
           <span>{book.type}</span>
         </p>
@@ -82,9 +86,11 @@ export default async function BookPage({ params }: Props) {
       <Shelf title="Same currents" hint="ranked by shared themes, rare themes count more">
         {sameCurrents(book, books, weights).map(n => card(n.book, n.shared.join(' · ')))}
       </Shelf>
-      <Shelf title="Arrived with it" hint="bought within eight weeks">
-        {arrivedWith(book, books).map(other => card(other, arrival(book, other)))}
-      </Shelf>
+      {book.read && (
+        <Shelf title="Arrived with it" hint="bought within eight weeks">
+          {arrivedWith(book, books).map(other => card(other, arrival(book, other)))}
+        </Shelf>
+      )}
       <Shelf title="Written in its time" hint="released within five years, sharing a theme">
         {writtenInItsTime(book, books, weights).map(n => card(n.book, n.shared.join(' · ')))}
       </Shelf>

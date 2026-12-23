@@ -5,16 +5,19 @@ import TesseractCanvas from '@/components/TesseractCanvas';
 import { byNewest, type Book } from '@/lib/search';
 
 /** The frame every library page shares. `headline` and `counted` make the large hero of the front. */
-export function LibraryPage({ headline, counted, children }: {
-  headline?: ReactNode; counted?: ReactNode; children: ReactNode;
+export function LibraryPage({ depth, headline, counted, children }: {
+  depth: string; headline?: ReactNode; counted?: ReactNode; children: ReactNode;
 }) {
   return (
     <div className="library">
       <div className="mx-auto max-w-[1120px] px-5">
-        <header className="py-4 border-b border-[var(--lib-line)]">
+        <header className="flex items-baseline justify-between py-4 border-b border-[var(--lib-line)]">
           <PlainLink href="/" className="link font-bold tracking-[0.22em] [font-family:var(--font-space-grotesk)]">
             KHAOS-MOUSEION
           </PlainLink>
+          {depth === 'visitor'
+            ? <PlainLink href="?signin" className="link text-xs">Sign in</PlainLink>
+            : <PlainLink href="/whoami" className="link text-xs">{depth}</PlainLink>}
         </header>
         <div className={headline ? 'hero' : 'hero compact'}>
           <TesseractCanvas />
@@ -34,12 +37,12 @@ export function LibraryPage({ headline, counted, children }: {
   );
 }
 
-/** All works of one theme or shelf, newest purchase first, under its definition. */
-export function WorkList({ kind, name, definition, works }: {
-  kind: 'theme' | 'shelf'; name: string; definition: string; works: Book[];
+/** All works of one theme or shelf, newest first, under its definition. `total` counts the whole library. */
+export function WorkList({ depth, kind, name, definition, works, total }: {
+  depth: string; kind: 'theme' | 'shelf'; name: string; definition: string; works: Book[]; total: number;
 }) {
   return (
-    <LibraryPage>
+    <LibraryPage depth={depth}>
       <section>
         <BackLink />
         <p><span className={`chip ${kind}`}>{kind}</span></p>
@@ -47,7 +50,10 @@ export function WorkList({ kind, name, definition, works }: {
         <p className="mt-2 max-w-[70ch]">{definition}</p>
       </section>
       <section>
-        <h2>{works.length} {works.length === 1 ? 'book' : 'books'}<small>newest first</small></h2>
+        <h2>
+          {works.length} {works.length === 1 ? 'book' : 'books'}
+          <small>newest first{total > works.length && ` · ${total} in the whole library`}</small>
+        </h2>
         <div className="grid-books">
           {works.toSorted(byNewest).map(book => <BookCard key={book.title + book.author} book={book} />)}
         </div>
