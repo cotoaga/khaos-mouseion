@@ -11,7 +11,7 @@ import { getTier } from '@/lib/tiers';
  */
 const PREFIX = 'depth';
 const SAME_FOR_ALL = /^\/(?:taxonomy\.json|cyril|_next\/image|_next\/static\/.+)$/;
-const OWNER_ONLY = ['/pinakes', '/topology', '/collection'];
+const OWNER_ONLY = ['/pinakes', '/topology', '/collection', '/time', '/odd'];
 
 const openBooks = new Set<string>(visitorSlugs);
 const shelves = new Set(Object.values(CATEGORIES).flatMap(shelf => Object.keys(shelf)));

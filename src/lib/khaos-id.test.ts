@@ -210,7 +210,7 @@ describe("the depth", () => {
     }
     expect(await lead("/", jar)).toBe(`/depth/${depth}`);
     expect(await lead(HIDDEN_BOOK, jar)).toBe(depth === "visitor" ? "/depth/closed" : `/depth/${depth}${HIDDEN_BOOK}`);
-    for (const path of ["/pinakes", "/topology", "/topology/currents", "/collection"]) {
+    for (const path of ["/pinakes", "/topology", "/topology/currents", "/collection", "/time", "/odd", "/%74ime", "/%6fdd"]) {
       expect(await lead(path, jar)).toBe({ visitor: "/depth/closed", guest: "/not-found", owner: "next" }[depth]);
     }
   });
@@ -223,6 +223,13 @@ describe("the depth", () => {
       expect(await lead(path), path).toBe(`login → ${path}`);
     }
     expect(await lead("/whoami", guest)).toBe("next");
+  });
+
+  it("gives a guest no segment file of the owner's pages", async () => {
+    const guest = await as("someone@example.com");
+    for (const path of ["/time.segments/_full.segment.rsc", "/odd.segments/_full.segment.rsc"]) {
+      expect(await lead(path, guest), path).toBe("/not-found");
+    }
   });
 
   it("answers 404 for the internal prefix, however it is spelled, to everyone", async () => {
