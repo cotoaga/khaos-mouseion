@@ -121,6 +121,15 @@ body:has(> .library) { background: var(--lib-ground); }
   .faces i { display: block; height: 4px; margin-bottom: 4px; background: var(--lib-line); }
   .faces i i { background: var(--lib-notice); }
 
+  .finds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr)); gap: 10px; }
+  .find { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 16px; background: var(--lib-surface); border: 1px solid var(--lib-line); }
+  .find h3 { font: 700 17px/1.2 var(--font-space-grotesk), sans-serif; }
+  .find p { font-size: 14px; }
+  .find p.mono { font-size: 10px; }
+  .find a { margin-top: auto; font-size: 12px; }
+  .spark { display: flex; align-items: flex-end; gap: 2px; height: 44px; }
+  .spark i { flex: 1; background: var(--lib-muted); &.hi { background: var(--lib-notice); } }
+
   /* The two tables of /time, switched by the radios before them: no script. */
   .rows:has(input[value="themes"]:checked) .shelves, .rows:has(input[value="shelves"]:checked) .themes { display: none; }
   .heat { overflow-x: auto; margin-top: 14px; }

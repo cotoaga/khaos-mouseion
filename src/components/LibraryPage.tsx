@@ -11,10 +11,18 @@ export function LibraryPage({ depth, headline, counted, children }: {
   return (
     <div className="library">
       <div className="mx-auto max-w-[1120px] px-5">
-        <header className="flex items-baseline justify-between py-4 border-b border-[var(--lib-line)]">
-          <PlainLink href="/" className="link font-bold tracking-[0.22em] [font-family:var(--font-space-grotesk)]">
-            KHAOS-MOUSEION
-          </PlainLink>
+        <header className="flex items-baseline justify-between gap-4 py-4 border-b border-[var(--lib-line)]">
+          <div className="flex flex-wrap items-baseline gap-x-5">
+            <PlainLink href="/" className="link font-bold tracking-[0.22em] [font-family:var(--font-space-grotesk)]">
+              KHAOS-MOUSEION
+            </PlainLink>
+            {depth === 'owner' && (
+              <>
+                <PlainLink href="/time" className="link text-xs">Time</PlainLink>
+                <PlainLink href="/odd" className="link text-xs">Odd shelves</PlainLink>
+              </>
+            )}
+          </div>
           {depth === 'visitor'
             ? <PlainLink href="?signin" className="link text-xs">Sign in</PlainLink>
             : <PlainLink href="/whoami" className="link text-xs">{depth}</PlainLink>}
