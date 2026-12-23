@@ -18,7 +18,7 @@ vec4 clipOf(vec4 p){
   float c1=cos(uA1),s1=sin(uA1),c2=cos(uA2),s2=sin(uA2);
   p=vec4(p.x*c1-p.w*s1,p.y*c2-p.z*s2,p.y*s2+p.z*c2,p.x*s1+p.w*c1);
   vec3 q=uR*(p.xyz*(${DEPTH.toFixed(1)}/(${DEPTH.toFixed(1)}-p.w))*0.55*${ZOOM});
-  return vec4(q.x*2.4/uAsp,q.y*2.4,q.z*0.05,q.z+3.8);
+  return vec4(q.x*1.6/uAsp,q.y*1.6,q.z*0.05,q.z+3.8);
 }`;
 const FACE_VS = `${PROJECT}
 attribute vec4 aP;attribute vec3 aC;varying vec3 vC;
@@ -31,7 +31,7 @@ void main(){
   vec4 a=clipOf(aA),b=clipOf(aB);
   vec2 d=(b.xy/b.w-a.xy/a.w)*vec2(uAsp,1.0);d/=max(length(d),0.00001);
   vec4 base=mix(a,b,aS.x);
-  vec2 off=vec2(-d.y/uAsp,d.x)*0.009*aS.y;
+  vec2 off=vec2(-d.y/uAsp,d.x)*0.006*aS.y;
   gl_Position=base+vec4(off*base.w,0.0,0.0);vC=aC;vS=aS.y;
 }`;
 const EDGE_FS = `precision highp float;varying vec3 vC;varying float vS;

@@ -94,8 +94,8 @@ body:has(> .library) { background: var(--lib-ground); }
   .link { color: var(--lib-notice); &:hover { text-decoration: underline; } }
 
   .hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 24px; align-items: center; padding: 20px 0; }
-  .hero canvas { width: 100%; height: clamp(200px, 36vh, 340px); display: block; cursor: grab; touch-action: pan-y; }
-  .hero.compact canvas { height: 120px; }
+  .hero canvas { width: 100%; height: clamp(300px, 54vh, 510px); display: block; cursor: grab; touch-action: pan-y; }
+  .hero.compact canvas { height: 180px; }
 
   .search { display: flex; background: var(--lib-surface); border: 1px solid var(--lib-muted); &:focus-within { border-color: var(--lib-notice); } }
   .search input { flex: 1; min-width: 0; padding: 13px 14px; font-size: 17px; outline: 0; }
@@ -143,7 +143,7 @@ body:has(> .library) { background: var(--lib-ground); }
   @media (max-width: 720px) {
     .odd { grid-template-columns: minmax(0, 1fr); }
     .hero { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-    .hero canvas { height: 190px; }
+    .hero canvas { height: 285px; }
     .hero.compact canvas { display: none; }
     .faces { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
