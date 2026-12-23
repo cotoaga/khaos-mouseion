@@ -1,4 +1,4 @@
-import type { Book } from './search';
+import { byNewest, type Book } from './search';
 
 const SHELF_SIZE = 14;
 const ARRIVAL_DAYS = 56;
@@ -32,9 +32,9 @@ function scoreOthers(book: Book, books: Book[], weights: ThemeWeights): Neighbou
 
 const byScore = (a: Neighbour, b: Neighbour) => b.score - a.score;
 
-/** Days from `book`'s purchase to `other`'s; negative means earlier. */
+/** Days from `book`'s purchase to `other`'s; negative means earlier. NaN without purchase dates. */
 export function daysApart(book: Book, other: Book): number {
-  return (Date.parse(other.read) - Date.parse(book.read)) / 86_400_000;
+  return (Date.parse(other.read ?? '') - Date.parse(book.read ?? '')) / 86_400_000;
 }
 
 export function sameCurrents(book: Book, books: Book[], weights: ThemeWeights): Neighbour[] {
@@ -69,9 +69,10 @@ export function sameMethod(book: Book, books: Book[], weights: ThemeWeights): Bo
     .map(n => n.book);
 }
 
+/** Oldest purchase first; in a catalog without purchase dates, newest release first. */
 export function sameAuthor(book: Book, books: Book[]): Book[] {
   return books
     .filter(other => other !== book && other.author === book.author)
-    .sort((a, b) => a.read.localeCompare(b.read))
+    .sort((a, b) => (a.read && b.read ? a.read.localeCompare(b.read) : byNewest(a, b)))
     .slice(0, SHELF_SIZE);
 }

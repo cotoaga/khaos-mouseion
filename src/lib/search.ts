@@ -4,7 +4,8 @@ export interface Book {
   title: string;
   author: string;
   released: string;
-  read: string;
+  /** Purchase date. Only the owner's catalog carries it. */
+  read?: string;
   medium: string;
   type: string;
   category: string;
@@ -14,9 +15,18 @@ export interface Book {
   tetra: Tetra;
 }
 
+/** Works in the whole library, and how many carry each theme or stand on each shelf. */
+export interface Totals {
+  works: number;
+  themes: Record<string, number>;
+  categories: Record<string, number>;
+}
+
 export interface Catalog {
   books: Book[];
   facets: { themes: string[]; categories: string[] };
+  /** Present when `books` is only a part of the library. */
+  totals?: Totals;
 }
 
 /** Letters that carry no combining mark, so NFD leaves them alone. */
@@ -50,9 +60,10 @@ export function indexBySlug(books: Book[]): Map<string, Book> {
   return index;
 }
 
-export const byNewest = (a: Book, b: Book) => b.read.localeCompare(a.read);
+/** Newest purchase first; in a catalog without purchase dates, newest release. */
+export const byNewest = (a: Book, b: Book) => (b.read ?? b.released).localeCompare(a.read ?? a.released);
 
-/** Every word must match somewhere. Books whose title holds all words lead, then newest purchase. */
+/** Every word must match somewhere. Books whose title holds all words lead, then the newest. */
 export function searchBooks(books: Book[], query: string): Book[] {
   const words = fold(query).split(/\s+/).filter(Boolean);
   if (!words.length) return [];

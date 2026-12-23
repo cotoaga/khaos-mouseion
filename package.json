@@ -6,11 +6,14 @@
     "generate": "node scripts/build-pinakes.mjs",
     "validate:catalog": "node scripts/validate-catalog.mjs",
     "dev": "node scripts/build-pinakes.mjs && next dev",
-    "build": "node scripts/build-pinakes.mjs && next build",
+    "build": "node scripts/build-pinakes.mjs && next build && npm run test:built",
     "start": "next start",
     "lint": "eslint",
+    "pretypecheck": "npm run generate",
     "typecheck": "tsc --noEmit",
+    "pretest": "npm run generate",
     "test": "vitest run",
+    "test:built": "node --test scripts/built-output.mjs",
     "test:watch": "vitest"
   },
   "dependencies": {

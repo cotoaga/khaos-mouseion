@@ -1,9 +1,8 @@
-import { readFileSync } from "fs";
-import { join } from "path";
 import Link from "next/link";
+import { libraryOf } from "@/lib/library";
 
 // Read once at build time: the page is static and the catalog is built before it.
-const bookCount: number = JSON.parse(readFileSync(join(process.cwd(), "public/pinakes.json"), "utf8")).books.length;
+const bookCount = libraryOf("owner").books.length;
 
 export default function Collection() {
   return (

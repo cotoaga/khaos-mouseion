@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { books } from './library';
+import { libraryOf } from './library';
 import { bookSlug, fold, indexBySlug, searchBooks, type Book } from './search';
+
+const { books } = libraryOf('owner');
 
 const book = (over: Partial<Book>): Book => ({
   title: 't', author: 'a', released: '2020', read: '2021-01-01', medium: 'Kindle', type: 'Knowledge',
@@ -43,6 +45,10 @@ describe('searchBooks', () => {
       book({ title: 'Scrum new', read: '2019-01-01' }),
     ];
     expect(titles(list, 'SCRUM')).toEqual(['Scrum new', 'Scrum old', 'Other']);
+  });
+  it('falls back to the newest release without purchase dates', () => {
+    const list = ['2001', '', '2019'].map(released => book({ title: `Scrum ${released}`, released, read: undefined }));
+    expect(titles(list, 'scrum')).toEqual(['Scrum 2019', 'Scrum 2001', 'Scrum ']);
   });
   it('needs every word, in any of title, author, shelf, themes and method', () => {
     const list = [book({ title: 'Alpha', author: 'Beta', category: 'Gamma', themes: ['delta'], methodology: 'TOC' })];

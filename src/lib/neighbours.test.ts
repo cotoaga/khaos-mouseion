@@ -47,6 +47,10 @@ describe('arrivedWith', () => {
     ];
     expect(titles(arrivedWith(me, list))).toEqual(['same day', '56 after', '56 before']);
   });
+  it('is empty without purchase dates', () => {
+    const undated = many(3, { read: undefined });
+    expect(arrivedWith(undated[0], undated)).toEqual([]);
+  });
   it('is empty when nothing else arrived', () => {
     expect(arrivedWith(me, [me])).toEqual([]);
   });
@@ -95,6 +99,10 @@ describe('sameAuthor', () => {
       book('duo', { author: 'X & Y' }),
     ];
     expect(titles(sameAuthor(me, list))).toEqual(['early', 'late']);
+  });
+  it('puts the newest release first without purchase dates', () => {
+    const list = ['1999', '2010'].map(released => book(released, { author: 'X', released, read: undefined }));
+    expect(titles(sameAuthor(me, list))).toEqual(['2010', '1999']);
   });
   it('is empty for a one-off author', () => {
     expect(sameAuthor(me, [me, book('x')])).toEqual([]);

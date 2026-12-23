@@ -20,6 +20,10 @@
 # production
 /build
 
+# written by scripts/build-pinakes.mjs, one catalog per depth
+/public/depth/
+/src/generated/
+
 # misc
 .DS_Store
 *.pem
