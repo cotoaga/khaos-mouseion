@@ -160,8 +160,9 @@ describe("middleware", () => {
     expect(login!.searchParams.get("redirect_to")).toBe(`${origin}/vault/report.pdf?a=1&b=x%20y`);
   });
 
-  it("lets a valid token through a gated path", async () => {
-    const { res } = await run(`${PROD}/vault`, chunked(b64(session(await sign()))));
+  it("lets the owner's token through a gated path", async () => {
+    const token = await sign({ email: "owner@example.com" });
+    const { res } = await run(`${PROD}/vault`, chunked(b64(session(token))));
     expect(res.headers.get("x-middleware-next")).toBe("1");
   });
 
@@ -212,6 +213,16 @@ describe("the depth", () => {
     for (const path of ["/pinakes", "/topology", "/topology/currents", "/collection"]) {
       expect(await lead(path, jar)).toBe({ visitor: "/depth/closed", guest: "/not-found", owner: "next" }[depth]);
     }
+  });
+
+  it("closes an address it does not know to everyone but the owner", async () => {
+    const [guest, owner] = [await as("someone@example.com"), await as("owner@example.com")];
+    for (const path of ["/pinakes.segments/_full.segment.rsc", "/topology.segments/x", "/collection.txt", "/anything"]) {
+      expect(await lead(path, guest), path).toBe("/not-found");
+      expect(await lead(path, owner), path).toBe("next");
+      expect(await lead(path), path).toBe(`login → ${path}`);
+    }
+    expect(await lead("/whoami", guest)).toBe("next");
   });
 
   it("answers 404 for the internal prefix, however it is spelled, to everyone", async () => {

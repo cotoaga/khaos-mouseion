@@ -79,10 +79,10 @@ async function answer(request: NextRequest, plain: string): Promise<NextResponse
     return rewrite(`/${PREFIX}/${depth}${path}`);
   }
   // /whoami sends people without a session to the login itself.
-  if (!claims && !under(plain, ['/whoami'])) {
-    return NextResponse.redirect(buildLoginRedirect(pathname + search, origin));
-  }
-  return NextResponse.next();
+  if (under(plain, ['/whoami']) || depth === 'owner') return NextResponse.next();
+  // Closed by default: an address the gate does not know, such as a page's segment file.
+  if (depth === 'guest') return notFound(request);
+  return NextResponse.redirect(buildLoginRedirect(pathname + search, origin));
 }
 
 export async function middleware(request: NextRequest) {
