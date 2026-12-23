@@ -1,0 +1,54 @@
+n,title,variant,merlin_was,changed,result,flag
+1,Measure What Matters,0,0,False,"Knowledge/Agile & Lean/OKR :: business-value,delivery,strategy",
+2,Reframe it!,0,0,False,"Knowledge/Strategy/- :: strategy,business-agility,creativity",
+3,The Culture Code,1,1,False,"Knowledge/Leadership/- :: leadership,human-behavior,complexity,systems-thinking",
+4,Am Abgrund,1,1,False,"Knowledge/Psychology/- :: identity,creativity,human-behavior",
+5,Selbstorganisation braucht Führung,0,0,False,"Knowledge/Organization/- :: leadership,agile,systems-thinking",
+6,The Fifth Discipline,0,0,False,"Knowledge/Systems Thinking/Systems-Modeling :: systems-thinking,complexity,emergence,flow",
+7,Making Work Visible,2,0,True,"Knowledge/Agile & Lean/Kanban :: flow,delivery,lean,business-agility",
+8,Origin Story,0,0,False,"Knowledge/Anthropology/- :: civilization,evolution,complexity",
+9,Reinventing Organizations visuell,0,0,True,"Knowledge/Organization/- :: complexity,business-agility,emergence,leadership",Kurt: complexity NOT strategy; Merlin set Organization
+10,Mind Tools for Managers,1,0,True,"Knowledge/Design/Design-Thinking :: design-thinking,creativity,customer-centricity,product-thinking",
+11,Essentialism,0,0,False,"Knowledge/Leadership/- :: identity,human-behavior,strategy,flow",
+12,The Art of Business Value,1,0,True,"Knowledge/Agile & Lean/- :: business-value,product-thinking,delivery","note looked pasted from #10 — pick applied, note ignored"
+13,Cosmosapiens,1,0,False,"Knowledge/Science/- :: evolution,civilization,complexity,emergence","note looked pasted from #10 — pick applied, note ignored"
+14,Algorithms to Live By,0,0,False,"Knowledge/Science/- :: systems-thinking,strategy,human-behavior,complexity",MATH requested — no category; parked for taxonomy ruling
+15,Holacracy,0,0,False,"Knowledge/Organization/- :: leadership,complexity,business-agility,emergence",
+16,The First 90 Days Updated and Expanded,0,0,True,"Knowledge/Leadership/- :: leadership,strategy,identity",
+17,Vom Kriege,0,0,True,"Knowledge/Strategy/- :: leadership,strategy,identity,power-dynamics",
+18,Evolution der Leere,0,0,False,"Story/Space Opera/- :: civilization,consciousness,future-scenarios",unreviewed — theme set only
+19,Strategic Vision,1,0,True,"Knowledge/Politics/- :: ethics,strategy,power-dynamics,civilization",
+20,Getting Things Done,0,0,False,"Reference/Business/- :: flow,delivery,identity",
+21,The Power of Habit,1,0,True,"Knowledge/Psychology/- :: human-behavior,identity,flow",
+22,The Phoenix Project,0,0,False,"Story/Business Fiction/- :: delivery,lean,systems-thinking,flow",
+23,Agile Teams lösungsfokussiert coachen,0,1,True,"Knowledge/Agile & Lean/- :: agile,leadership,delivery",'coaching' not in enum — dropped; theme candidate
+24,An Elementary Introduction to the Wolfram Language,1,1,False,"Knowledge/Consciousness/- :: consciousness,identity,chaos",MATH requested — parked
+25,Nexus,0,0,True,"Story/Post-Human/- :: agile,leadership,delivery",'coaching' dropped
+26,33 Gesetze der Strategie,0,0,False,"Knowledge/Strategy/- :: strategy,power-dynamics,leadership",unreviewed — Merlin keeps Strategy
+27,Cypherpunks,0,0,False,"Knowledge/Politics/- :: digital,power-dynamics,ethics",unreviewed — Merlin keeps Politics
+28,On the Steel Breeze,0,0,False,"Story/Space Opera/- :: civilization,future-scenarios,evolution",unreviewed — Merlin keeps Space Opera
+29,Mind Hacking,1,0,True,"Knowledge/Psychology/- :: human-behavior,identity,creativity,strategy",
+30,Animal Spirits,0,0,False,"Knowledge/Neuroscience/- :: human-behavior,consciousness,identity",
+31,Perfekt!,0,0,False,"Knowledge/Psychology/- :: human-behavior,ethics,identity",
+32,The Signal and the Noise,0,0,False,"Knowledge/Startup/- :: leadership,strategy,identity",STATS/MATH requested — parked
+33,Steve Jobs,0,0,False,"Knowledge/Science/- :: complexity,chaos,future-scenarios",Kurt: wrapped in a biography — Biography-as-Knowledge ruling parked
+34,The SaaS Playbook,1,0,True,"Knowledge/Startup/- :: business-value,strategy,delivery","Kurt: ""business crap"" → Startup"
+35,Fluent Forever (Revised Edition),1,0,True,"Knowledge/Communication/- :: identity,creativity,human-behavior",
+36,Das Buch der Geheimnisse,1,0,True,"Knowledge/Eastern Philosophy/- :: consciousness,identity,ethics",
+37,Six-Minute X-Ray,0,0,True,"Knowledge/Psychology/- :: human-behavior,influence,identity",unreviewed — neither variant plausible; Merlin set Psychology
+38,Man and His Symbols,0,0,False,"Knowledge/Psychology/- :: human-behavior,evolution,identity",unreviewed — theme set only
+39,Our Oriental Heritage,1,0,True,"Knowledge/History/- :: civilization,power-dynamics,ethics",unreviewed — Merlin takes History; 'history' theme dropped
+40,Slow Productivity,0,0,False,"Knowledge/Leadership/- :: flow,delivery,business-value,identity",unreviewed — theme set only
+41,Million Dollar Weekend,0,0,False,"Knowledge/Startup/- :: business-value,strategy,creativity",unreviewed — theme set only
+42,Neuroscience and Critical Thinking,0,0,False,"Knowledge/Neuroscience/- :: human-behavior,consciousness,ethics",
+43,Flow (German edition),1,0,True,"Knowledge/Psychology/- :: flow,human-behavior,creativity",
+44,The Science Delusion,1,0,True,"Knowledge/Anthropology/- :: civilization,evolution,complexity,emergence",
+45,A Theory of Everyone,0,0,False,"Knowledge/Consciousness/- :: consciousness,identity,evolution",
+46,Do Epic Shit,0,0,True,"Knowledge/Psychology/- :: human-behavior,identity,leadership",
+47,Factfulness,0,0,False,"Knowledge/Anthropology/- :: civilization,human-behavior,systems-thinking",STATISTICS requested — parked
+48,Think Again,0,0,False,"Knowledge/Psychology/- :: human-behavior,identity,creativity,strategy",
+49,The Dawn of Everything,1,0,True,"Knowledge/Anthropology/- :: civilization,human-behavior,ethics,complexity",Kurt asked for History; History exists; Merlin keeps Anthropology (Graeber/Wengrow) — confirm
+50,The Trusted Advisor,0,0,False,"Knowledge/Organization/- :: leadership,business-agility,power-dynamics",
+51,No Rules Rules,1,0,True,"Knowledge/Organization/- :: leadership,human-behavior,business-agility",unreviewed — Organization; 'culture' dropped
+52,The Definitive Drucker,1,1,False,"Knowledge/Leadership/- :: leadership,strategy,business-value",
+53,Accelerate,0,0,False,"Knowledge/DevOps/DevOps :: delivery,lean,agile,flow",
