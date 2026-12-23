@@ -10,12 +10,10 @@
  * static env var, or preview deploys round-trip users to production.
  */
 export function buildLoginRedirect(nextPath: string, origin: string): string {
-  const callbackUrl = new URL('/api/auth/callback', origin);
-  callbackUrl.searchParams.set('next', nextPath);
-
   const loginUrl = new URL(
-    process.env.KHAOS_ID_LOGIN_URL ?? 'https://khaos-id.vercel.app/login'
+    process.env.KHAOS_ID_LOGIN_URL ?? 'https://id.cotoaga.ai/login'
   );
-  loginUrl.searchParams.set('redirect_to', callbackUrl.toString());
+  // Concatenate, don't resolve: new URL('//evil.com', origin) would leave our origin.
+  loginUrl.searchParams.set('redirect_to', origin + nextPath);
   return loginUrl.toString();
 }

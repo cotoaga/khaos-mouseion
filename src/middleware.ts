@@ -1,11 +1,11 @@
-import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import { verifySessionCookies } from '@/lib/khaos-id';
 import { buildLoginRedirect } from '@/lib/login-redirect';
 
 export async function middleware(request: NextRequest) {
-  const { pathname } = request.nextUrl;
+  const { pathname, search, origin } = request.nextUrl;
 
-  const alwaysPublicRoutes = ['/', '/api/auth/callback', '/pinakes', '/pinakes.json', '/cyril', '/collection', '/whoami', '/topology'];
+  const alwaysPublicRoutes = ['/', '/pinakes', '/pinakes.json', '/cyril', '/collection', '/whoami', '/topology'];
 
   const isAlwaysPublic = alwaysPublicRoutes.some(
     route => pathname === route || pathname.startsWith(route + '/')
@@ -18,36 +18,11 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  let supabaseResponse = NextResponse.next({ request });
-
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return request.cookies.getAll();
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-          supabaseResponse = NextResponse.next({ request });
-          cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, options)
-          );
-        },
-      },
-    }
-  );
-
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user) {
-    return NextResponse.redirect(
-      buildLoginRedirect(pathname, request.nextUrl.origin)
-    );
+  if (!(await verifySessionCookies(request.cookies.getAll()))) {
+    return NextResponse.redirect(buildLoginRedirect(pathname + search, origin));
   }
 
-  return supabaseResponse;
+  return NextResponse.next();
 }
 
 export const config = {

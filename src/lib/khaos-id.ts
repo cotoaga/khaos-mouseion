@@ -1,5 +1,4 @@
 import { createRemoteJWKSet, jwtVerify, errors as joseErrors, type JWTPayload } from "jose";
-import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 
 let jwks: ReturnType<typeof createRemoteJWKSet> | null = null;
@@ -14,19 +13,42 @@ function getExpectedIssuer(): string {
   return process.env.SUPABASE_JWKS_URL!.replace(/\/\.well-known\/jwks\.json$/, "");
 }
 
-export async function getVerifiedClaims(): Promise<JWTPayload | null> {
-  const cookieStore = await cookies();
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    { cookies: { getAll: () => cookieStore.getAll(), setAll: () => {} } },
-  );
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
-  if (!session) return null;
+type CookieLike = { name: string; value: string };
+
+// Mouseion only READS the KHAOS-Id cookie. Never getSession/getUser/refreshSession
+// on it: a refresh rotates the refresh token, and only KHAOS-Id can store the new
+// one (COT-387). Same cookie format as @supabase/ssr: sb-<project-ref>-auth-token,
+// whole or chunked .0, .1, …, optionally base64url behind a "base64-" prefix.
+function readAccessToken(cookieList: CookieLike[]): string | null {
   try {
-    const { payload } = await jwtVerify(session.access_token, getJWKS(), {
+    const ref = new URL(process.env.SUPABASE_JWKS_URL!).hostname.split(".")[0];
+    const key = `sb-${ref}-auth-token`;
+    const values = new Map(cookieList.map(({ name, value }) => [name, value]));
+    let raw = values.get(key) ?? "";
+    if (!raw) {
+      for (let i = 0; values.get(`${key}.${i}`); i++) raw += values.get(`${key}.${i}`);
+    }
+    if (raw.startsWith("base64-")) {
+      const binary = atob(raw.slice(7).replace(/-/g, "+").replace(/_/g, "/"));
+      raw = new TextDecoder().decode(Uint8Array.from(binary, (c) => c.charCodeAt(0)));
+    }
+    const token = JSON.parse(raw)?.access_token;
+    return typeof token === "string" && token ? token : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function getVerifiedClaims(): Promise<JWTPayload | null> {
+  return verifySessionCookies((await cookies()).getAll());
+}
+
+// Same check for the middleware, which reads cookies off the request.
+export async function verifySessionCookies(cookieList: CookieLike[]): Promise<JWTPayload | null> {
+  const token = readAccessToken(cookieList);
+  if (!token) return null;
+  try {
+    const { payload } = await jwtVerify(token, getJWKS(), {
       audience: "authenticated",
       issuer: getExpectedIssuer(),
     });

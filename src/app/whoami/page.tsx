@@ -13,14 +13,23 @@ function formatValue(value: unknown): string {
   return String(value);
 }
 
-export default async function WhoamiPage() {
+export default async function WhoamiPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const claims = await getVerifiedClaims();
   if (!claims) {
     // Origin from the live request — preview deploys must round-trip to
     // themselves, not to the canonical production domain.
     const h = await headers();
     const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
-    redirect(buildLoginRedirect("/whoami", origin));
+    const query = new URLSearchParams(
+      Object.entries(await searchParams).flatMap(([key, value]) =>
+        [value ?? []].flat().map((v) => [key, v]),
+      ),
+    ).toString();
+    redirect(buildLoginRedirect(query ? `/whoami?${query}` : "/whoami", origin));
   }
 
   const expIso =
