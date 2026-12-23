@@ -121,6 +121,14 @@ body:has(> .library) { background: var(--lib-ground); }
   .faces i { display: block; height: 4px; margin-bottom: 4px; background: var(--lib-line); }
   .faces i i { background: var(--lib-notice); }
 
+  /* The two tables of /time, switched by the radios before them: no script. */
+  .rows:has(input[value="themes"]:checked) .shelves, .rows:has(input[value="shelves"]:checked) .themes { display: none; }
+  .heat { overflow-x: auto; margin-top: 14px; }
+  .heat table { border-collapse: separate; border-spacing: 2px; font: 400 11px var(--font-mono), monospace; }
+  .heat th { padding: 2px 4px; font-weight: 400; color: var(--lib-muted); }
+  .heat th[scope="row"] { position: sticky; left: 0; padding-right: 8px; text-align: right; white-space: nowrap; background: var(--lib-ground); }
+  .heat td { min-width: 34px; height: 24px; text-align: center; }
+
   @media (max-width: 720px) {
     .hero { grid-template-columns: minmax(0, 1fr); gap: 8px; }
     .hero canvas { height: 190px; }
