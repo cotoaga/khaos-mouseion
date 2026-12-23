@@ -48,6 +48,19 @@ const isOffLimits = (plain: string) =>
 
 const notFound = (request: NextRequest) => NextResponse.rewrite(new URL('/not-found', request.nextUrl.origin));
 
+/** `?as=visitor|guest` sets the character, any other value ends it. Back to the same address. */
+function switchCharacter(request: NextRequest) {
+  const url = request.nextUrl.clone();
+  const as = url.searchParams.get('as');
+  url.searchParams.delete('as');
+  const response = NextResponse.redirect(url);
+  // Readable by the page: the bar shows itself by it.
+  const cookie = { path: '/', sameSite: 'lax', secure: true } as const;
+  if (as === 'visitor' || as === 'guest') response.cookies.set('mouseion-as', as, cookie);
+  else response.cookies.set('mouseion-as', '', { ...cookie, maxAge: 0 });
+  return response;
+}
+
 /** `plain` is the decoded address and has passed the guard. Every comparison uses it. */
 async function answer(request: NextRequest, plain: string): Promise<NextResponse> {
   const { pathname, search, searchParams, origin } = request.nextUrl;
@@ -60,7 +73,12 @@ async function answer(request: NextRequest, plain: string): Promise<NextResponse
   };
 
   const claims = await verifySessionCookies(request.cookies.getAll());
-  const depth = getTier(claims);
+  const tier = getTier(claims);
+
+  // The owner may walk in character (COT-397). Only ever downwards, and only read for him.
+  if (tier === 'owner' && searchParams.has('as')) return switchCharacter(request);
+  const character = tier === 'owner' ? request.cookies.get('mouseion-as')?.value : undefined;
+  const depth = character === 'visitor' || character === 'guest' ? character : tier;
 
   // `?signin` is the link on the page: it leads to the login and back to this address.
   if (depth === 'visitor' && searchParams.has('signin')) {
