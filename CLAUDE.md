@@ -53,7 +53,7 @@ Bumping a pinned seed version is an ADR, not a passive sync (see `docs/adr/` whe
 Mouseion does **not** own identity. The seam is `khaos-id` (ADR-0001). Two rules:
 
 - **No local users/profiles/accounts table.** Per-user data joins to `sub` (UUID) only. If you find yourself reaching for one, stop.
-- **JWT in httpOnly cookie only.** `@supabase/ssr` handles cookies. Browser JS never sees tokens. Verification: `lib/khaos-id.ts` → `getVerifiedClaims()` against `SUPABASE_JWKS_URL`. Unauthenticated visitors to gated routes redirect to `khaos-id.vercel.app/login`.
+- **JWT in httpOnly cookie only.** KHAOS-Id alone writes and refreshes the cookie; Mouseion only reads it. Never call `getSession()`, `getUser()` or `refreshSession()` on it. Browser JS never sees tokens. Verification: `lib/khaos-id.ts` → `getVerifiedClaims()` against `SUPABASE_JWKS_URL`. Unauthenticated visitors to gated routes redirect to `id.cotoaga.ai/login`.
 
 ## Boundaries
 
