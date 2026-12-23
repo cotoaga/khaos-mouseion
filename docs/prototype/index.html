@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en" data-look="hybrid">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mouseion prototype</title>
+<meta name="claude:search" content="A working prototype of the KHAOS-Mouseion library site. Search about 1,300 books, open a book and walk along its shelves of neighbours by shared themes, purchase date and era, see how themes rise and fade over the years, and review books that sit on an unlikely shelf. Dark page with a rotating four-dimensional cube and a switch between three colour schemes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one dark column, the tesseract and the search on top, every book a door to its neighbours. */
+:root {
+  color-scheme: dark;
+  --bg: #191A2E;
+  --panel: #16213E;
+  --line: rgba(255,255,255,0.10);
+  --ink: #FAFBFB;
+  --ink2: #A9AEB6;
+  --ink3: #8A8A8A;
+  --accent: #EB9929;   /* wordmark, links, controls */
+  --cur: #00A86B;      /* currents = themes */
+  --ter: #00D4FF;      /* territories = categories */
+  --display: "Space Grotesk", "Avenir Next", system-ui, sans-serif;
+  --body: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+:root[data-look="mouseion"] { --accent: #00A86B; --cur: #00A86B; --ter: #2E9BFF; }
+:root[data-look="khaos"]    { --accent: #EB9929; --cur: #EB9929; --ter: #B9BEC3; }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.5; }
+a { color: inherit; text-decoration: none; }
+a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+
+/* top bar */
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.mark { font-family: var(--display); font-weight: 700; letter-spacing: 0.22em; color: var(--accent); font-size: 15px; }
+.nav { display: flex; gap: 4px; flex-wrap: wrap; }
+.nav a { font-family: var(--display); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink2); padding: 6px 10px; border: 1px solid transparent; }
+.nav a:hover { color: var(--ink); }
+.nav a[aria-current="page"] { color: var(--ink); border-color: var(--line); }
+.looks { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.looks span { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink3); }
+.seg { display: flex; border: 1px solid var(--line); }
+.seg button { background: none; border: 0; color: var(--ink2); font: 500 12px var(--body); padding: 6px 10px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: #191A2E; }
+
+/* hero */
+.hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 24px; align-items: center; padding: 20px 0 8px; }
+.hero canvas { width: 100%; height: clamp(200px, 36vh, 340px); display: block; cursor: grab; touch-action: pan-y; }
+body.deep .hero canvas { height: 120px; }
+body.deep .hero .lede, body.deep .hero .stats { display: none; }
+.hero h1 { font-family: var(--display); font-weight: 700; font-size: clamp(26px, 4.2vw, 44px); line-height: 1.08; letter-spacing: 0.01em; margin: 0 0 10px; text-wrap: balance; }
+body.deep .hero h1 { font-size: 20px; margin-bottom: 8px; }
+.hero h1 em { font-style: normal; color: var(--ink3); }
+.lede { color: var(--ink2); margin: 0 0 16px; max-width: 46ch; }
+.search { display: flex; border: 1px solid var(--ink3); background: var(--panel); }
+.search:focus-within { border-color: var(--accent); }
+.search input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--ink); font: 400 17px var(--body); padding: 13px 14px; }
+.search input::placeholder { color: var(--ink3); }
+.search button { background: none; border: 0; border-left: 1px solid var(--line); color: var(--ink2); padding: 0 14px; cursor: pointer; font: 500 12px var(--body); }
+.stats { margin: 12px 0 0; font: 400 12px var(--mono); color: var(--ink3); font-variant-numeric: tabular-nums; }
+
+/* generic */
+h2 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height: 1.15; margin: 0; text-wrap: balance; }
+h3 { font-family: var(--display); font-weight: 500; font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink2); margin: 0 0 10px; }
+h3 small { font: 400 12px var(--body); letter-spacing: 0; text-transform: none; color: var(--ink3); margin-left: 8px; }
+section { padding: 22px 0; border-top: 1px solid var(--line); }
+section:first-child { border-top: 0; }
+.muted { color: var(--ink2); }
+.note { color: var(--ink3); font-size: 13px; max-width: 70ch; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 12px; padding: 2px 8px; border: 1px solid; white-space: nowrap; }
+.chip.cur { color: var(--cur); border-color: color-mix(in srgb, var(--cur) 45%, transparent); background: color-mix(in srgb, var(--cur) 9%, transparent); }
+.chip.ter { color: var(--ter); border-color: color-mix(in srgb, var(--ter) 45%, transparent); background: color-mix(in srgb, var(--ter) 8%, transparent); }
+.chip.plain { color: var(--ink2); border-color: var(--line); font-family: var(--mono); font-size: 11px; }
+a.chip:hover { background: color-mix(in srgb, currentColor 22%, transparent); }
+.crumb { font: 500 11px var(--display); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink3); display: inline-block; margin-bottom: 10px; }
+.crumb:hover { color: var(--ink); }
+
+/* book cards */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.shelf { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 10px; scrollbar-color: var(--line) transparent; }
+.shelf .bk { flex: 0 0 210px; scroll-snap-align: start; }
+.bk { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 12px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--ter); min-height: 132px; }
+.bk:hover { border-color: var(--ink3); border-left-color: var(--accent); }
+.bk b { font: 600 14px/1.3 var(--body); overflow-wrap: anywhere; }
+.bk .au { font-size: 12px; color: var(--ink2); overflow-wrap: anywhere; }
+.bk .meta { margin-top: auto; font: 400 11px var(--mono); color: var(--ink3); display: flex; justify-content: space-between; gap: 8px; }
+.bk .why { font-size: 11px; color: var(--cur); overflow-wrap: anywhere; }
+
+/* findings */
+.finds { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 10px; }
+.find { background: var(--panel); border: 1px solid var(--line); padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.find h4 { font: 700 17px/1.2 var(--display); margin: 0; }
+.find p { margin: 0; color: var(--ink2); font-size: 14px; }
+.find p strong { color: var(--ink); font-weight: 600; }
+.find a.more { margin-top: auto; font-size: 12px; color: var(--accent); }
+.spark { display: block; width: 100%; height: 44px; margin-top: 4px; }
+.sparkax { display: flex; justify-content: space-between; font: 400 10px var(--mono); color: var(--ink3); }
+.spark rect { fill: var(--ink3); }
+.spark rect.hi { fill: var(--accent); }
+
+/* book page */
+.facts { display: flex; flex-wrap: wrap; gap: 4px 18px; font: 400 12px var(--mono); color: var(--ink2); margin: 10px 0 14px; }
+.faces { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; max-width: 520px; margin-top: 14px; }
+.face { font-size: 11px; color: var(--ink3); }
+.face i { display: block; height: 4px; background: var(--line); margin-bottom: 4px; }
+.face i u { display: block; height: 100%; background: var(--accent); }
+.face.on { color: var(--ink); }
+.hyp { border-left: 3px solid var(--accent); padding: 8px 12px; background: var(--panel); margin-top: 14px; font-size: 14px; color: var(--ink2); max-width: 70ch; }
+.hyp strong { color: var(--ink); }
+
+/* heat table */
+.scroll { overflow-x: auto; }
+table.heat { border-collapse: separate; border-spacing: 2px; font: 400 11px var(--mono); font-variant-numeric: tabular-nums; }
+table.heat th { font-weight: 400; color: var(--ink3); padding: 2px 4px; text-align: center; }
+table.heat th.row { text-align: right; white-space: nowrap; position: sticky; left: 0; background: var(--bg); padding-right: 8px; }
+table.heat th.row a { color: var(--ink2); font: 400 12px var(--body); }
+table.heat th.row a:hover { color: var(--ink); }
+table.heat td { min-width: 34px; height: 24px; text-align: center; color: var(--ink); }
+table.heat td.z { color: var(--ink3); }
+.readout { font: 400 12px var(--mono); color: var(--ink2); min-height: 18px; margin: 10px 0 0; }
+.tabs { display: inline-flex; border: 1px solid var(--line); margin: 0 0 14px; }
+.tabs button { background: none; border: 0; color: var(--ink2); font: 500 12px var(--body); padding: 6px 12px; cursor: pointer; }
+.tabs button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+
+/* odd list */
+.odd { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 4px 20px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.odd b { font-weight: 600; }
+.odd .au { color: var(--ink2); font-size: 13px; }
+.odd .usual { font-size: 12px; color: var(--ink3); margin-top: 6px; }
+
+footer { padding: 26px 0 40px; border-top: 1px solid var(--line); }
+
+@media (max-width: 720px) {
+  .hero { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .hero canvas { height: 190px; }
+  body.deep .hero canvas { display: none; }
+  .looks { margin-left: 0; }
+  .odd { grid-template-columns: minmax(0, 1fr); }
+  .faces { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="mark" href="#home">KHAOS-MOUSEION</a>
+    <nav class="nav" aria-label="Views">
+      <a href="#home" data-nav="home">Ask</a>
+      <a href="#time" data-nav="time">Time</a>
+      <a href="#odd" data-nav="odd">Odd shelves</a>
+    </nav>
+    <div class="looks" hidden style="display:none">
+      <span>Look</span>
+      <div class="seg" role="group" aria-label="Colour scheme">
+        <button type="button" data-look="mouseion">Green &amp; blue</button>
+        <button type="button" data-look="khaos">KHAOS</button>
+        <button type="button" data-look="hybrid">Hybrid</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="hero">
+    <canvas id="tess" aria-label="A tesseract, a four-dimensional cube, turning through itself. Drag to rotate."></canvas>
+    <div>
+      <h1>Ask Hypatia <em>(and not Cyril)</em></h1>
+      <p class="lede">A physical shelf gives a book two neighbours. Here every book has neighbours in every direction: what it is about, when it arrived, what else was written in its time.</p>
+      <form class="search" id="searchform" role="search">
+        <input id="q" type="search" autocomplete="off" placeholder="Title, author, theme or shelf" aria-label="Search the library">
+        <button type="button" id="lucky" title="Open a random book">Surprise me</button>
+      </form>
+      <p class="stats" id="stats">Loading the catalog…</p>
+    </div>
+  </div>
+
+  <main id="view"></main>
+
+  <footer>
+    <p class="note">Prototype, not the live site. Catalog v1.2, one row per work. Every number on this page is counted from the catalog when the page loads. Cynefin and the four faces follow taxonomy v1.2. Dates are purchase dates.</p>
+  </footer>
+</div>
+
+<script>
+/* ---------- Tesseract: Kurt's 4D double rotation, colours follow the look ---------- */
+function initTesseract(cv) {
+  var gl = cv.getContext('webgl', { antialias: true, alpha: false });
+  if (!gl) { cv.style.display = 'none'; return { setLook: function () {} }; }
+  var HEAD = 'uniform float uA1,uA2,uD,uAsp,uZm;uniform mat3 uR;\n' +
+    'vec3 proj4(vec4 p){\n' +
+    'float c1=cos(uA1),s1=sin(uA1);\n' +
+    'float x=p.x*c1-p.w*s1;float w=p.x*s1+p.w*c1;p.x=x;p.w=w;\n' +
+    'float c2=cos(uA2),s2=sin(uA2);\n' +
+    'float y=p.y*c2-p.z*s2;float z=p.y*s2+p.z*c2;p.y=y;p.z=z;\n' +
+    'float k=uD/(uD-p.w);\n' +
+    'return uR*(p.xyz*k*0.55*uZm);\n' +
+    '}\n' +
+    'vec4 clipOf(vec3 q){float w=q.z+3.8;return vec4(q.x*2.4/uAsp,q.y*2.4,q.z*0.05,w);}\n';
+  var VSF = HEAD + 'attribute vec4 aP;attribute vec3 aC;varying vec3 vC;\nvoid main(){vC=aC;gl_Position=clipOf(proj4(aP));}';
+  var FSF = 'precision highp float;varying vec3 vC;uniform float uG;\nvoid main(){gl_FragColor=vec4(vC*uG,0.14);}';
+  var VSE = HEAD + 'attribute vec4 aA;attribute vec4 aB;attribute vec2 aS;attribute vec3 aC;varying vec3 vC;varying float vS;\n' +
+    'void main(){\n' +
+    'vec4 ca=clipOf(proj4(aA));vec4 cb=clipOf(proj4(aB));\n' +
+    'vec2 na=ca.xy/ca.w*vec2(uAsp,1.0);vec2 nb=cb.xy/cb.w*vec2(uAsp,1.0);\n' +
+    'vec2 d=nb-na;float ln=max(length(d),0.00001);d/=ln;\n' +
+    'vec2 pp=vec2(-d.y,d.x);\n' +
+    'vec4 base=mix(ca,cb,aS.x);\n' +
+    'vec2 off=pp*0.009*aS.y;off.x/=uAsp;\n' +
+    'gl_Position=base+vec4(off*base.w,0.0,0.0);\n' +
+    'vC=aC;vS=aS.y;\n' +
+    '}';
+  var FSE = 'precision highp float;varying vec3 vC;varying float vS;uniform float uG;\nvoid main(){float f=1.0-abs(vS);float g=f*f;gl_FragColor=vec4(vC*uG*(0.3+1.5*g),0.85);}';
+  var VSP = HEAD + 'attribute vec4 aP;\nvoid main(){gl_Position=clipOf(proj4(aP));gl_PointSize=10.0;}';
+  var FSP = 'precision highp float;uniform float uG;uniform vec3 uPC;\nvoid main(){vec2 pc=gl_PointCoord-0.5;float d=length(pc);float a=smoothstep(0.5,0.1,d);gl_FragColor=vec4(uPC*uG,a*0.9);}';
+  function sh(t, s) { var o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return gl.getShaderParameter(o, gl.COMPILE_STATUS) ? o : null; }
+  function prog(v, f) { var a = sh(gl.VERTEX_SHADER, v), b = sh(gl.FRAGMENT_SHADER, f); if (!a || !b) return null; var p = gl.createProgram(); gl.attachShader(p, a); gl.attachShader(p, b); gl.linkProgram(p); return p; }
+  var pF = prog(VSF, FSF), pE = prog(VSE, FSE), pP = prog(VSP, FSP);
+  if (!pF || !pE || !pP) { cv.style.display = 'none'; return { setLook: function () {} }; }
+  function uni(p) { var o = {}; ['uA1', 'uA2', 'uD', 'uAsp', 'uZm', 'uG', 'uR', 'uPC'].forEach(function (k) { o[k] = gl.getUniformLocation(p, k); }); return o; }
+  var UF = uni(pF), UE = uni(pE), UP = uni(pP);
+  var V = [];
+  for (var i = 0; i < 16; i++) V.push([(i & 1) ? 1 : -1, (i & 2) ? 1 : -1, (i & 4) ? 1 : -1, (i & 8) ? 1 : -1]);
+  var edges = [];
+  for (var e = 0; e < 16; e++) [1, 2, 4, 8].forEach(function (b) { var j = e ^ b; if (j > e) edges.push([e, j]); });
+  function hsl(h, s, l) { var f = function (k) { var a = s * Math.min(l, 1 - l); var x = (k + h * 12) % 12; return l - a * Math.max(-1, Math.min(x - 3, Math.min(9 - x, 1))); }; return [f(0), f(8), f(4)]; }
+  var SAND = [0.92, 0.6, 0.16], GREEN = [0.0, 0.75, 0.47], BLUE = [0.1, 0.55, 1.0], WHITE = [0.85, 0.95, 1.0], GREY = [0.55, 0.58, 0.62];
+  var LOOKS = {
+    mouseion: { inner: GREEN, outer: BLUE, cross: WHITE, hue: 0.37, hueStep: 0.05, sat: 0.7, point: [0.75, 1.0, 0.9] },
+    khaos:    { inner: SAND, outer: GREY, cross: WHITE, hue: 0.09, hueStep: 0.0, sat: 0.25, point: [1.0, 0.9, 0.75] },
+    hybrid:   { inner: GREEN, outer: BLUE, cross: SAND, hue: 0.37, hueStep: 0.05, sat: 0.6, point: [1.0, 0.85, 0.6] }
+  };
+  var fVB = gl.createBuffer(), fIB = gl.createBuffer(), eVB = gl.createBuffer(), eIB = gl.createBuffer(), pVB = gl.createBuffer();
+  var faceCount = 0, edgeCount = 0, look = LOOKS.hybrid;
+  function build() {
+    var faceV = [], faceI = [], fvi = 0, pairIdx = 0;
+    for (var a = 0; a < 4; a++) for (var b = a + 1; b < 4; b++) {
+      var others = [];
+      for (var q = 0; q < 4; q++) if (q !== a && q !== b) others.push(q);
+      var col = hsl(look.hue + look.hueStep * pairIdx, look.sat, 0.55);
+      for (var s0 = 0; s0 < 2; s0++) for (var s1 = 0; s1 < 2; s1++) {
+        var base = (s0 ? (1 << others[0]) : 0) | (s1 ? (1 << others[1]) : 0);
+        var start = fvi;
+        [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(function (o) {
+          var p = V[base | (o[0] ? (1 << a) : 0) | (o[1] ? (1 << b) : 0)];
+          faceV.push(p[0], p[1], p[2], p[3], col[0], col[1], col[2]); fvi++;
+        });
+        faceI.push(start, start + 1, start + 2, start, start + 2, start + 3);
+      }
+      pairIdx++;
+    }
+    var edgeV = [], edgeI = [], evi = 0;
+    edges.forEach(function (ed) {
+      var A = V[ed[0]], B = V[ed[1]];
+      var wa = (ed[0] & 8) ? 1 : 0, wb = (ed[1] & 8) ? 1 : 0;
+      var c = (wa && wb) ? look.inner : ((!wa && !wb) ? look.outer : look.cross);
+      var start = evi;
+      [[0, 1], [0, -1], [1, -1], [1, 1]].forEach(function (cc) {
+        edgeV.push(A[0], A[1], A[2], A[3], B[0], B[1], B[2], B[3], cc[0], cc[1], c[0], c[1], c[2]); evi++;
+      });
+      edgeI.push(start, start + 1, start + 2, start, start + 2, start + 3);
+    });
+    var pointV = [];
+    V.forEach(function (p) { pointV.push(p[0], p[1], p[2], p[3]); });
+    gl.bindBuffer(gl.ARRAY_BUFFER, fVB); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(faceV), gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, fIB); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(faceI), gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, eVB); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(edgeV), gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, eIB); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(edgeI), gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, pVB); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pointV), gl.STATIC_DRAW);
+    faceCount = faceI.length; edgeCount = edgeI.length; st.dirty = true;
+  }
+  gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+  var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var st = { a1: 0.4, a2: 0.2, depth: 3, glow: 1.3, zoom: 1.25, rx: 0.35, ry: 0.55, dirty: true };
+  build();
+  function resize() {
+    var w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
+    var s = Math.min(window.devicePixelRatio || 1, 2), W = Math.round(w * s), H = Math.round(h * s);
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; st.dirty = true; }
+  }
+  var drag = null;
+  cv.addEventListener('pointerdown', function (e) { drag = { x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing'; });
+  cv.addEventListener('pointermove', function (e) { if (!drag) return; st.ry += (e.clientX - drag.x) * 0.007; st.rx = Math.max(-1.6, Math.min(1.6, st.rx + (e.clientY - drag.y) * 0.007)); drag = { x: e.clientX, y: e.clientY }; st.dirty = true; });
+  cv.addEventListener('pointerup', function () { drag = null; cv.style.cursor = 'grab'; });
+  cv.addEventListener('pointercancel', function () { drag = null; cv.style.cursor = 'grab'; });
+  function rot(rx, ry) { var cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry); return new Float32Array([cy, 0, -sy, sy * sx, cx, cy * sx, sy * cx, -sx, cy * cx]); }
+  function setU(U) {
+    gl.uniform1f(U.uA1, st.a1); gl.uniform1f(U.uA2, st.a2); gl.uniform1f(U.uD, st.depth);
+    gl.uniform1f(U.uAsp, cv.width / cv.height); gl.uniform1f(U.uZm, st.zoom); gl.uniform1f(U.uG, st.glow);
+    gl.uniformMatrix3fv(U.uR, false, rot(st.rx, st.ry));
+  }
+  var last = 0;
+  function frame(ts) {
+    resize();
+    if (!last) last = ts;
+    var d = Math.min(0.1, (ts - last) / 1000); last = ts;
+    if (!still && !drag) { st.a1 += d * 0.45; st.a2 += d * 0.29; st.ry += d * 0.08; st.dirty = true; }
+    if (st.dirty && cv.width && cv.height) {
+      gl.viewport(0, 0, cv.width, cv.height);
+      gl.clearColor(0.098, 0.102, 0.180, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.useProgram(pF); setU(UF);
+      gl.bindBuffer(gl.ARRAY_BUFFER, fVB);
+      var lp = gl.getAttribLocation(pF, 'aP'), lc = gl.getAttribLocation(pF, 'aC');
+      gl.enableVertexAttribArray(lp); gl.enableVertexAttribArray(lc);
+      gl.vertexAttribPointer(lp, 4, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(lc, 3, gl.FLOAT, false, 28, 16);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, fIB); gl.drawElements(gl.TRIANGLES, faceCount, gl.UNSIGNED_SHORT, 0);
+      gl.useProgram(pE); setU(UE);
+      gl.bindBuffer(gl.ARRAY_BUFFER, eVB);
+      var la = gl.getAttribLocation(pE, 'aA'), lb = gl.getAttribLocation(pE, 'aB'), ls = gl.getAttribLocation(pE, 'aS'), lec = gl.getAttribLocation(pE, 'aC');
+      [la, lb, ls, lec].forEach(function (l) { gl.enableVertexAttribArray(l); });
+      gl.vertexAttribPointer(la, 4, gl.FLOAT, false, 52, 0); gl.vertexAttribPointer(lb, 4, gl.FLOAT, false, 52, 16);
+      gl.vertexAttribPointer(ls, 2, gl.FLOAT, false, 52, 32); gl.vertexAttribPointer(lec, 3, gl.FLOAT, false, 52, 40);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, eIB); gl.drawElements(gl.TRIANGLES, edgeCount, gl.UNSIGNED_SHORT, 0);
+      gl.useProgram(pP); setU(UP); gl.uniform3fv(UP.uPC, look.point);
+      gl.bindBuffer(gl.ARRAY_BUFFER, pVB);
+      var lpp = gl.getAttribLocation(pP, 'aP');
+      gl.enableVertexAttribArray(lpp); gl.vertexAttribPointer(lpp, 4, gl.FLOAT, false, 16, 0);
+      gl.drawArrays(gl.POINTS, 0, 16);
+      st.dirty = false;
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  return { setLook: function (name) { look = LOOKS[name] || LOOKS.hybrid; build(); } };
+}
+
+/* ---------- Look switch ---------- */
+var tess = initTesseract(document.getElementById('tess'));
+function setLook(name) {
+  document.documentElement.setAttribute('data-look', name);
+  document.querySelectorAll('.seg button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.look === name ? 'true' : 'false'); });
+  tess.setLook(name);
+  try { localStorage.setItem('mouseion-look', name); } catch (e) {}
+}
+document.querySelectorAll('.seg button').forEach(function (b) { b.addEventListener('click', function () { setLook(b.dataset.look); }); });
+(function () { var saved = null; try { saved = localStorage.getItem('mouseion-look'); } catch (e) {} setLook('hybrid'); })();
+
+/* ---------- Catalog ---------- */
+var L = null; // the loaded library
+var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function niceDate(p) { var a = p.split('-'); return (+a[2]) + ' ' + MONTHS[+a[1] - 1] + ' ' + a[0]; }
+function days(p) { return Date.parse(p + 'T00:00:00Z') / 86400000; }
+
+function prepare(d) {
+  var books = d.books.map(function (r, i) {
+    return { i: i, t: r[0], a: r[1], y: r[2], p: r[3], m: r[4], ty: r[5], c: r[6], me: r[7], th: r[8], yr: +r[3].slice(0, 4), d: days(r[3]) };
+  });
+  var N = books.length, T = d.themes.length, C = d.categories.length;
+  var df = new Array(T).fill(0), cn = new Array(C).fill(0), ct = {};
+  books.forEach(function (b) {
+    cn[b.c]++;
+    b.th.forEach(function (t) { df[t]++; ct[b.c + ':' + t] = (ct[b.c + ':' + t] || 0) + 1; });
+    b.hay = (b.t + ' ' + b.a + ' ' + d.categories[b.c] + ' ' + b.th.map(function (t) { return d.themes[t]; }).join(' ') + ' ' + (b.me >= 0 ? d.methods[b.me] : '')).toLowerCase();
+  });
+  var idf = df.map(function (n) { return Math.log(N / Math.max(1, n)); });
+  var years = [];
+  var y0 = Math.min.apply(null, books.map(function (b) { return b.yr; })), y1 = Math.max.apply(null, books.map(function (b) { return b.yr; }));
+  for (var y = y0; y <= y1; y++) years.push(y);
+  var perYear = {}; years.forEach(function (y) { perYear[y] = 0; });
+  books.forEach(function (b) { perYear[b.yr]++; });
+  // How well does a book's theme fit its shelf? Leave the book itself out of the count.
+  function fit(b) {
+    if (!b.th.length || cn[b.c] < 6) return null;
+    var s = 0;
+    b.th.forEach(function (t) {
+      var joint = (ct[b.c + ':' + t] - 1 + 0.5) / (cn[b.c] - 1 + 1);
+      var base = (df[t] - 1 + 0.5) / N;
+      s += Math.log(joint / base);
+    });
+    return s / b.th.length;
+  }
+  books.forEach(function (b) { b.fit = fit(b); });
+  var usual = [];
+  for (var c = 0; c < C; c++) {
+    var arr = [];
+    for (var t = 0; t < T; t++) if (ct[c + ':' + t]) arr.push([ct[c + ':' + t], t]);
+    arr.sort(function (a, b) { return b[0] - a[0]; });
+    usual.push(arr.slice(0, 4).map(function (x) { return x[1]; }));
+  }
+  return { src: d.source, cats: d.categories, themes: d.themes, methods: d.methods, types: d.types, books: books, N: N, df: df, cn: cn, ct: ct, idf: idf, years: years, perYear: perYear, usual: usual };
+}
+
+/* ---------- Derived views (taxonomy v1.2; a book with both chaos and complexity counts as Chaotic, pending Kurt's ruling) ---------- */
+function cynefin(b) {
+  var cat = L.cats[b.c], me = b.me >= 0 ? L.methods[b.me] : '', th = b.th.map(function (t) { return L.themes[t]; });
+  if (b.ty === 0) return null;
+  if (b.ty === 2 || me === 'Scrum' || me === 'Six-Sigma') return 'Clear';
+  if (['Strategy', 'Science', 'Math', 'Computer Science'].indexOf(cat) >= 0 || me === 'Wardley' || me === 'TOC') return 'Complicated';
+  if (['Complexity', 'Systems Thinking', 'Organization'].indexOf(cat) >= 0) return 'Complex';
+  if (['Philosophy', 'Consciousness', 'Eastern Philosophy'].indexOf(cat) >= 0) return 'Aporetic';
+  if (th.indexOf('chaos') >= 0) return 'Chaotic';
+  if (th.indexOf('complexity') >= 0 || th.indexOf('emergence') >= 0) return 'Complex';
+  return 'Confused';
+}
+var FACES = [
+  ['Business', ['Strategy', 'Startup', 'Economics', 'Business'], ['business-value', 'strategy', 'numbers-rule']],
+  ['Delivery', ['DevOps', 'Agile & Lean'], ['delivery', 'lean', 'flow', 'agile']],
+  ['Design', ['Design', 'Product'], ['design-thinking', 'user-experience', 'customer-centricity', 'product-thinking']],
+  ['Complexity', ['Complexity', 'Systems Thinking'], ['complexity', 'emergence', 'chaos', 'systems-thinking']]
+];
+function faces(b) {
+  var cat = L.cats[b.c], th = b.th.map(function (t) { return L.themes[t]; });
+  var w = FACES.map(function (f) { return (f[1].indexOf(cat) >= 0 ? 2 : 0) + th.filter(function (t) { return f[2].indexOf(t) >= 0; }).length; });
+  var sum = w.reduce(function (a, x) { return a + x; }, 0);
+  return sum ? w.map(function (x) { return x / sum; }) : null;
+}
+
+/* ---------- Neighbours ---------- */
+function overlap(a, b) {
+  var s = 0, shared = [];
+  a.th.forEach(function (t, rank) { if (b.th.indexOf(t) >= 0) { s += L.idf[t] / (1 + rank * 0.25); shared.push(t); } });
+  if (s && a.c === b.c) s += 0.2;
+  return { s: s, shared: shared };
+}
+function neighbours(b) {
+  var scored = [];
+  L.books.forEach(function (o) {
+    if (o.i === b.i || (o.t === b.t)) return;
+    var ov = overlap(b, o);
+    scored.push({ o: o, s: ov.s, shared: ov.shared });
+  });
+  var cur = scored.filter(function (x) { return x.s > 0; }).sort(function (x, z) { return z.s - x.s; }).slice(0, 14);
+  var seen = {}; cur.forEach(function (x) { seen[x.o.i] = 1; });
+  var time = scored.filter(function (x) { return Math.abs(x.o.d - b.d) <= 56; }).sort(function (x, z) { return Math.abs(x.o.d - b.d) - Math.abs(z.o.d - b.d); }).slice(0, 14);
+  var era = b.y ? scored.filter(function (x) { return x.o.y && Math.abs(x.o.y - b.y) <= 5 && x.s > 0 && !seen[x.o.i]; }).sort(function (x, z) { return z.s - x.s; }).slice(0, 14) : [];
+  var method = b.me >= 0 ? scored.filter(function (x) { return x.o.me === b.me; }).sort(function (x, z) { return z.s - x.s; }).slice(0, 14) : [];
+  var author = scored.filter(function (x) { return x.o.a === b.a; }).sort(function (x, z) { return x.o.d - z.o.d; });
+  return { cur: cur, time: time, era: era, method: method, author: author };
+}
+
+/* ---------- Small pieces ---------- */
+function themeChip(t) { return '<a class="chip cur" href="#t-' + t + '">' + esc(L.themes[t]) + '</a>'; }
+function catChip(c) { return '<a class="chip ter" href="#c-' + c + '">' + esc(L.cats[c]) + '</a>'; }
+function card(b, why) {
+  return '<a class="bk" href="#b-' + b.i + '"><b>' + esc(b.t) + '</b><span class="au">' + esc(b.a) + '</span>' +
+    (why ? '<span class="why">' + esc(why) + '</span>' : '') +
+    '<span class="meta"><span>' + esc(L.cats[b.c]) + '</span><span>' + (b.y || '') + '</span></span></a>';
+}
+function shelf(title, hint, items, whyFn) {
+  if (!items.length) return '';
+  return '<section><h3>' + esc(title) + '<small>' + esc(hint) + '</small></h3><div class="shelf">' +
+    items.map(function (x) { return card(x.o, whyFn ? whyFn(x) : ''); }).join('') + '</div></section>';
+}
+function series(pred) { return L.years.map(function (y) { return L.books.filter(function (b) { return b.yr === y && pred(b); }).length; }); }
+function spark(counts, hiYears, unit) {
+  var shares = counts.map(function (n, k) { var tot = L.perYear[L.years[k]]; return tot >= 10 ? n / tot : 0; });
+  var max = Math.max.apply(null, shares) || 1, n = counts.length, w = 100 / n;
+  var bars = shares.map(function (s, k) {
+    var h = Math.max(1, s / max * 40), y = L.years[k];
+    return '<rect' + (hiYears.indexOf(y) >= 0 ? ' class="hi"' : '') + ' x="' + (k * w + 0.4).toFixed(2) + '" y="' + (42 - h).toFixed(1) + '" width="' + (w - 0.8).toFixed(2) + '" height="' + h.toFixed(1) + '"><title>' + y + ': ' + counts[k] + ' of ' + L.perYear[y] + ' ' + unit + '</title></rect>';
+  }).join('');
+  return '<svg class="spark" viewBox="0 0 100 43" preserveAspectRatio="none" role="img" aria-label="Share of each year\'s books, ' + L.years[0] + ' to ' + L.years[n - 1] + '">' + bars +
+    '</svg><div class="sparkax"><span>' + L.years[0] + '</span><span>' + L.years[n - 1] + '</span></div>';
+}
+function pct(x) { return Math.round(x * 100) + '%'; }
+
+/* ---------- Findings: all counted from the catalog ---------- */
+function findings() {
+  var out = [], Y = L.years, last = Y[Y.length - 1];
+  var idxOf = function (name) { return L.themes.indexOf(name); };
+  // 1. Stories
+  var story = series(function (b) { return b.ty === 0; });
+  var share = function (from, to, arr) { var a = 0, n = 0; Y.forEach(function (y, k) { if (y >= from && y <= to) { a += arr[k]; n += L.perYear[y]; } }); return n ? a / n : 0; };
+  var early = share(Y[1], Y[1] + 3, story), late = share(last - 5, last, story);
+  out.push({ h: 'The stories went quiet', p: 'From ' + Y[1] + ' to ' + (Y[1] + 3) + ', <strong>' + pct(early) + '</strong> of the books bought were stories. Since ' + (last - 5) + ' it is <strong>' + pct(late) + '</strong>. The library turned from imagining to explaining.', s: spark(story, [], 'were stories'), link: '#time', more: 'See the years' });
+  // 2. Biggest single-year surge of a current
+  var best = null;
+  L.themes.forEach(function (name, t) {
+    if (L.df[t] < 100) return;
+    var arr = series(function (b) { return b.th.indexOf(t) >= 0; });
+    arr.forEach(function (n, k) {
+      if (L.perYear[Y[k]] < 30 || k === 0) return;
+      var mean = (L.df[t] - n) / (L.N - L.perYear[Y[k]]), sh = n / L.perYear[Y[k]], z = sh / mean;
+      if (!best || z > best.z) best = { z: z, t: t, k: k, n: n, arr: arr };
+    });
+  });
+  if (best) out.push({ h: Y[best.k] + ' belonged to ' + L.themes[best.t], p: '<strong>' + best.n + ' books</strong> on ' + esc(L.themes[best.t]) + ' in one year, after ' + best.arr[best.k - 1] + ' the year before. That is ' + best.z.toFixed(1) + ' times its usual share.', s: spark(best.arr, [Y[best.k]], 'carry it'), link: '#t-' + best.t, more: 'Open this current' });
+  // 3. A current that left
+  var gone = null;
+  L.themes.forEach(function (name, t) {
+    if (L.df[t] < 40) return;
+    var arr = series(function (b) { return b.th.indexOf(t) >= 0; });
+    var peak = 0, pk = 0; arr.forEach(function (n, k) { if (n > peak) { peak = n; pk = k; } });
+    var recent = arr[arr.length - 1] + arr[arr.length - 2];
+    var score = peak / (recent + 1);
+    if (pk < arr.length - 2 && (!gone || score > gone.score)) gone = { score: score, t: t, pk: pk, peak: peak, recent: recent, arr: arr };
+  });
+  if (gone) out.push({ h: esc(L.themes[gone.t]) + ' has left the building', p: '<strong>' + gone.peak + ' books</strong> in ' + Y[gone.pk] + ', <strong>' + gone.recent + '</strong> in ' + (last - 1) + ' and ' + last + ' together.', s: spark(gone.arr, [Y[gone.pk]], 'carry it'), link: '#t-' + gone.t, more: 'Open this current' });
+  // 4. AI: a current, not a shelf
+  var ai = idxOf('ai-impact'), aiCat = L.cats.indexOf('AI');
+  if (ai >= 0 && aiCat >= 0) {
+    var arr = series(function (b) { return b.th.indexOf(ai) >= 0; });
+    var onStory = L.books.filter(function (b) { return b.th.indexOf(ai) >= 0 && b.ty === 0; }).length;
+    out.push({ h: 'AI is a current, not a shelf', p: '<strong>' + L.df[ai] + ' books</strong> carry ai-impact, but only <strong>' + L.cn[aiCat] + '</strong> stand on the AI shelf. ' + pct(onStory / L.df[ai]) + ' of them are stories: the thinking about AI came through fiction first.', s: spark(arr, [], 'carry it'), link: '#t-' + ai, more: 'Open this current' });
+  }
+  // 5. Odd shelvings
+  var odd = oddList();
+  if (odd.length) out.push({ h: odd.length + ' books on an unlikely shelf', p: 'Their themes do not fit the shelf they stand on. First in line: <strong>' + esc(odd[0].t) + '</strong>, shelved as ' + esc(L.types[odd[0].ty]) + ' / ' + esc(L.cats[odd[0].c]) + '. No language model involved, only counting.', s: '', link: '#odd', more: 'Review the list' });
+  // 6. Age
+  var lags = L.books.filter(function (b) { return b.y; }).map(function (b) { return b.yr - b.y; }).sort(function (a, b) { return a - b; });
+  var oldest = L.books.filter(function (b) { return b.y; }).sort(function (a, b) { return a.y - b.y; })[0];
+  out.push({ h: 'Mostly fresh, with deep roots', p: 'Half of all books were bought within <strong>' + lags[Math.floor(lags.length / 2)] + ' years</strong> of release. ' + lags.filter(function (x) { return x > 20; }).length + ' were older than 20 years. The oldest: <strong>' + esc(oldest.t) + '</strong>, ' + oldest.y + '.', s: '', link: '#b-' + oldest.i, more: 'Open the oldest book' });
+  return out;
+}
+function oddList() {
+  return L.books.filter(function (b) { return b.fit !== null && b.fit < -0.2; }).sort(function (a, b) { return a.fit - b.fit; });
+}
+
+/* ---------- Views ---------- */
+var view = document.getElementById('view'), q = document.getElementById('q');
+
+function viewHome() {
+  var query = q.value.trim().toLowerCase();
+  if (query) {
+    var words = query.split(/\s+/);
+    var hits = L.books.filter(function (b) { return words.every(function (w) { return b.hay.indexOf(w) >= 0; }); });
+    hits.sort(function (a, b) {
+      var at = a.t.toLowerCase().indexOf(words[0]) >= 0 ? 0 : 1, bt = b.t.toLowerCase().indexOf(words[0]) >= 0 ? 0 : 1;
+      return at - bt || b.d - a.d;
+    });
+    var th = L.themes.map(function (n, t) { return [n, t]; }).filter(function (x) { return x[0].indexOf(query) >= 0; });
+    var cs = L.cats.map(function (n, c) { return [n, c]; }).filter(function (x) { return x[0].toLowerCase().indexOf(query) >= 0; });
+    var head = '<h3>' + hits.length + (hits.length === 1 ? ' book' : ' books') + '<small>title matches first, then newest</small></h3>';
+    var chips = (th.length || cs.length) ? '<div class="chips" style="margin-bottom:14px">' + th.map(function (x) { return themeChip(x[1]); }).join('') + cs.map(function (x) { return catChip(x[1]); }).join('') + '</div>' : '';
+    var body = hits.length ? '<div class="grid">' + hits.slice(0, 60).map(function (b) { return card(b); }).join('') + '</div>' + (hits.length > 60 ? '<p class="note">Showing the first 60. Add a word to narrow it down.</p>' : '')
+      : '<p class="muted">Nothing on these shelves matches. Try an author, a theme such as "complexity", or a shelf such as "Space Opera".</p>';
+    view.innerHTML = '<section>' + head + chips + body + '</section>';
+    return;
+  }
+  var f = findings();
+  var latest = L.books.slice(-14).reverse();
+  view.innerHTML =
+    '<section><h3>What the library says about its reader<small>counted, not written by hand</small></h3><div class="finds">' +
+    f.map(function (x) { return '<div class="find"><h4>' + x.h + '</h4><p>' + x.p + '</p>' + x.s + '<a class="more" href="' + x.link + '">' + x.more + ' →</a></div>'; }).join('') +
+    '</div></section>' +
+    '<section><h3>Latest arrivals<small>open one and follow its neighbours</small></h3><div class="shelf">' + latest.map(function (b) { return card(b); }).join('') + '</div></section>';
+}
+
+function viewBook(i) {
+  var b = L.books[i]; if (!b) return viewHome();
+  var n = neighbours(b), cy = cynefin(b), fc = faces(b);
+  var medium = b.m === 3 ? 'Kindle and Audible' : b.m === 2 ? 'Audible' : 'Kindle';
+  var html = '<section><a class="crumb" href="#home">← Library</a><h2>' + esc(b.t) + '</h2><p class="muted" style="margin:6px 0 0">' + esc(b.a) + '</p>' +
+    '<div class="facts"><span>released ' + (b.y || 'unknown') + '</span><span>bought ' + niceDate(b.p) + '</span><span>' + medium + '</span><span>' + esc(L.types[b.ty]) + '</span></div>' +
+    '<div class="chips">' + catChip(b.c) + b.th.map(themeChip).join('') +
+    (b.me >= 0 ? '<span class="chip plain">teaches ' + esc(L.methods[b.me]) + '</span>' : '') +
+    (cy ? '<span class="chip plain">Cynefin: ' + cy + '</span>' : '') + '</div>';
+  if (fc) html += '<div class="faces">' + FACES.map(function (f, k) { return '<div class="face' + (fc[k] >= 0.25 ? ' on' : '') + '"><i><u style="width:' + Math.round(fc[k] * 100) + '%"></u></i>' + f[0] + ' ' + pct(fc[k]) + '</div>'; }).join('') + '</div>';
+  if (b.fit !== null && b.fit < -0.2) html += '<p class="hyp"><strong>Hypatia\'s note.</strong> These themes are unusual for the ' + esc(L.cats[b.c]) + ' shelf. Books there usually carry ' + L.usual[b.c].map(function (t) { return esc(L.themes[t]); }).join(', ') + '. Either the shelf or the themes may be wrong.</p>';
+  html += '</section>';
+  html += shelf('Same currents', 'ranked by shared themes, rare themes count more', n.cur, function (x) { return x.shared.map(function (t) { return L.themes[t]; }).join(' · '); });
+  html += shelf('Bought around the same time', 'within eight weeks', n.time, function (x) { var dd = Math.round(x.o.d - b.d); return dd === 0 ? 'same day' : (Math.abs(dd) + (Math.abs(dd) === 1 ? ' day ' : ' days ') + (dd < 0 ? 'earlier' : 'later')); });
+  html += shelf('Same era, same concerns', 'released within five years, sharing a theme', n.era, function (x) { return x.shared.map(function (t) { return L.themes[t]; }).join(' · '); });
+  html += shelf('Same method', b.me >= 0 ? 'also teaches ' + L.methods[b.me] : '', n.method);
+  html += shelf('Same author', '', n.author.map(function (x) { return x; }));
+  view.innerHTML = html;
+}
+
+function viewGroup(kind, id) {
+  var isT = kind === 't', name = isT ? L.themes[id] : L.cats[id];
+  if (name === undefined) return viewHome();
+  var has = isT ? function (b) { return b.th.indexOf(id) >= 0; } : function (b) { return b.c === id; };
+  var books = L.books.filter(has).sort(function (a, b) { return b.d - a.d; });
+  var counts = series(has), peak = 0, pk = 0; counts.forEach(function (n, k) { if (n > peak) { peak = n; pk = k; } });
+  var mates = [];
+  if (isT) {
+    // currents that flow with this one, more often than chance
+    L.themes.forEach(function (n2, t2) {
+      if (t2 === id || L.df[t2] < 8) return;
+      var both = books.filter(function (b) { return b.th.indexOf(t2) >= 0; }).length;
+      if (both >= 3) mates.push([both / books.length / (L.df[t2] / L.N), themeChip(t2)]);
+    });
+    var shelves = [];
+    L.cats.forEach(function (n2, c2) { var k = L.ct[c2 + ':' + id] || 0; if (k >= 3) shelves.push([k / L.cn[c2] / (L.df[id] / L.N), catChip(c2)]); });
+    mates.sort(function (a, b) { return b[0] - a[0]; }); shelves.sort(function (a, b) { return b[0] - a[0]; });
+    var extra = '<div style="margin-top:16px"><h3>Flows with<small>more often than chance</small></h3><div class="chips">' + mates.slice(0, 8).map(function (x) { return x[1]; }).join('') + '</div></div>' +
+      '<div style="margin-top:16px"><h3>Strongest on these shelves</h3><div class="chips">' + shelves.slice(0, 8).map(function (x) { return x[1]; }).join('') + '</div></div>';
+  } else {
+    var extra = '<div style="margin-top:16px"><h3>Usual currents on this shelf</h3><div class="chips">' + L.usual[id].map(themeChip).join('') + '</div></div>';
+  }
+  view.innerHTML = '<section><a class="crumb" href="#home">← Library</a><h2><span class="chip ' + (isT ? 'cur' : 'ter') + '" style="font-size:12px;vertical-align:middle;margin-right:10px">' + (isT ? 'current' : 'shelf') + '</span>' + esc(name) + '</h2>' +
+    '<p class="muted" style="margin:8px 0 0;max-width:60ch">' + books.length + ' books. Strongest year: ' + L.years[pk] + ' with ' + peak + '.</p>' +
+    '<div style="max-width:520px">' + spark(counts, [L.years[pk]], isT ? 'carry it' : 'stand here') + '</div>' + extra + '</section>' +
+    '<section><h3>Books<small>newest first</small></h3><div class="grid">' + books.slice(0, 90).map(function (b) { return card(b); }).join('') + '</div>' +
+    (books.length > 90 ? '<p class="note">Showing 90 of ' + books.length + '.</p>' : '') + '</section>';
+}
+
+var timeMode = 't';
+function viewTime() {
+  var Y = L.years.filter(function (y) { return L.perYear[y] >= 30; });
+  var names = timeMode === 't' ? L.themes : L.cats, total = timeMode === 't' ? L.df : L.cn;
+  var rows = [];
+  names.forEach(function (name, id) {
+    if (total[id] < 25) return;
+    var has = timeMode === 't' ? function (b) { return b.th.indexOf(id) >= 0; } : function (b) { return b.c === id; };
+    var counts = Y.map(function (y) { return L.books.filter(function (b) { return b.yr === y && has(b); }).length; });
+    var shares = counts.map(function (n, k) { return n / L.perYear[Y[k]]; });
+    var sum = shares.reduce(function (a, x) { return a + x; }, 0);
+    var centre = shares.reduce(function (a, x, k) { return a + x * k; }, 0) / (sum || 1);
+    rows.push({ id: id, name: name, counts: counts, shares: shares, max: Math.max.apply(null, shares), centre: centre });
+  });
+  rows.sort(function (a, b) { return a.centre - b.centre; });
+  var html = '<section><a class="crumb" href="#home">← Library</a><h2>What mattered when</h2>' +
+    '<p class="muted" style="max-width:66ch;margin:8px 0 14px">Each row is one ' + (timeMode === 't' ? 'theme' : 'shelf') + ', each column a year of buying. A bright cell is that row\'s own strongest year. Rows are sorted by when their weight falls, so attention drifts from the top left to the bottom right.</p>' +
+    '<div class="tabs" role="group" aria-label="Rows"><button type="button" data-mode="t" aria-pressed="' + (timeMode === 't') + '">Themes</button><button type="button" data-mode="c" aria-pressed="' + (timeMode === 'c') + '">Shelves</button></div>' +
+    '<div class="scroll"><table class="heat"><thead><tr><th></th>' + Y.map(function (y) { return '<th>' + String(y).slice(2) + '</th>'; }).join('') + '</tr></thead><tbody>';
+  rows.forEach(function (r) {
+    html += '<tr><th class="row"><a href="#' + timeMode + '-' + r.id + '">' + esc(r.name) + '</a></th>' + r.counts.map(function (n, k) {
+      var a = r.max ? r.shares[k] / r.max : 0;
+      return '<td' + (n ? '' : ' class="z"') + ' style="background:color-mix(in srgb, var(--' + (timeMode === 't' ? 'cur' : 'ter') + ') ' + Math.round(6 + a * 74) + '%, var(--panel))" data-tip="' + esc(r.name) + ', ' + Y[k] + ': ' + n + ' of ' + L.perYear[Y[k]] + ' books (' + pct(r.shares[k]) + ')">' + (n || '·') + '</td>';
+    }).join('') + '</tr>';
+  });
+  html += '</tbody></table></div><p class="readout" id="readout">Point at a cell for its numbers. The figure in a cell is the number of books.</p>' +
+    '<p class="note">Only rows with at least 25 books and years with at least 30 books are shown.</p></section>';
+  view.innerHTML = html;
+  view.querySelectorAll('.tabs button').forEach(function (bt) { bt.addEventListener('click', function () { timeMode = bt.dataset.mode; viewTime(); }); });
+  var ro = document.getElementById('readout');
+  view.querySelector('table').addEventListener('pointerover', function (e) { var td = e.target.closest('td'); if (td) ro.textContent = td.dataset.tip; });
+}
+
+function viewOdd() {
+  var odd = oddList();
+  view.innerHTML = '<section><a class="crumb" href="#home">← Library</a><h2>Books on an unlikely shelf</h2>' +
+    '<p class="muted" style="max-width:66ch;margin:8px 0 6px">For every book, Hypatia compares its themes with what the other books on the same shelf carry. These ' + odd.length + ' fit worst. Some are real mistakes, some are honest outsiders. The judgment is yours. She only points.</p></section>' +
+    '<section style="border-top:0;padding-top:0">' + odd.map(function (b) {
+      return '<div class="odd"><div><a href="#b-' + b.i + '"><b>' + esc(b.t) + '</b></a><div class="au">' + esc(b.a) + '</div></div>' +
+        '<div><div class="chips"><span class="chip plain">' + esc(L.types[b.ty]) + '</span>' + catChip(b.c) + b.th.map(themeChip).join('') + '</div>' +
+        '<div class="usual">Usual on this shelf: ' + L.usual[b.c].map(function (t) { return esc(L.themes[t]); }).join(', ') + '</div></div></div>';
+    }).join('') + '</section>';
+}
+
+function route() {
+  if (!L) return;
+  var h = location.hash.replace('#', '') || 'home';
+  var m = /^([btc])-(\d+)$/.exec(h);
+  document.body.classList.toggle('deep', h !== 'home');
+  document.querySelectorAll('.nav a').forEach(function (a) { if (a.dataset.nav === h) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  if (m && m[1] === 'b') viewBook(+m[2]);
+  else if (m) viewGroup(m[1], +m[2]);
+  else if (h === 'time') viewTime();
+  else if (h === 'odd') viewOdd();
+  else viewHome();
+  if (h !== 'home') window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', route);
+q.addEventListener('input', function () { if ((location.hash || '#home') !== '#home') location.hash = 'home'; else viewHome(); });
+document.getElementById('searchform').addEventListener('submit', function (e) { e.preventDefault(); });
+document.getElementById('lucky').addEventListener('click', function () { if (L) { q.value = ''; location.hash = 'b-' + Math.floor(Math.random() * L.N); } });
+
+fetch('data.json').then(function (r) { return r.json(); }).then(function (d) {
+  L = prepare(d);
+  document.getElementById('stats').textContent = L.N.toLocaleString('en') + ' works · bought ' + L.years[0] + ' to ' + L.years[L.years.length - 1] + ' · ' + L.themes.length + ' themes · ' + L.cats.length + ' shelves';
+  route();
+}).catch(function () {
+  document.getElementById('stats').textContent = 'The catalog did not load. Reload the page to try again.';
+});
+</script>
+</body>
+</html>
