@@ -97,12 +97,15 @@ test('no purchase date, and no trace of one, below the owner', () => {
   assert.equal(JSON.parse(readFileSync(catalogOf('guest'), 'utf8')).books.length, works.length);
 });
 
+// The owner's own pages lie outside /depth; the middleware's OWNER_ONLY list gates them.
+const ownerPage = file => /\/server\/app\/(time|odd)[./]/.test(file);
+
 test('nothing served without the gate holds a catalog', async () => {
   assert.ok(!existsSync(`${root}public/pinakes.json`));
   const loose = [
     ...filesIn(`${root}.next/static`),
     ...filesIn(`${root}public`).filter(file => !file.startsWith(`${root}public/depth/`)),
-    ...filesIn(`${root}.next/server/app`).filter(file => !file.startsWith(pages) && /\.(html|rsc|body|meta)$/.test(file)),
+    ...filesIn(`${root}.next/server/app`).filter(file => !file.startsWith(pages) && !ownerPage(file) && /\.(html|rsc|body|meta)$/.test(file)),
   ].filter(file => /\.(js|css|html|rsc|body|meta|json|map|txt)$/.test(file));
   const content = await textOf(loose);
   assert.deepEqual([slugsIn(content), datesIn(content)], [[], []]);
