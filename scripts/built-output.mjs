@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
+import { findings } from '../src/lib/findings.ts';
 import { bookSlug, fold } from '../src/lib/search.ts';
 import { CATEGORIES, THEMES } from '../src/lib/taxonomy.ts';
 import { readCatalog } from './validate-catalog.mjs';
@@ -97,8 +98,25 @@ test('no purchase date, and no trace of one, below the owner', () => {
   assert.equal(JSON.parse(readFileSync(catalogOf('guest'), 'utf8')).books.length, works.length);
 });
 
+// What the owner's view says (COT-392): the block's heading, each finding's sentence, the links to its pages.
+const said = [
+  'What the library says about its reader',
+  ...findings(JSON.parse(readFileSync(catalogOf('owner'), 'utf8')).books.toReversed())
+    .flatMap(({ title, parts }) => [title, ...parts.filter(part => typeof part === 'string' && part.length > 12)]),
+];
+const readerIn = content => [
+  ...said.filter(sentence => content.includes(sentence)),
+  ...new Set([...content.matchAll(/["'`]\/(time|odd)(?![\w.-])/g)].map(match => `a link to /${match[1]}`)),
+];
 // The owner's own pages lie outside /depth; the middleware's OWNER_ONLY list gates them.
 const ownerPage = file => /\/server\/app\/(time|odd)[./]/.test(file);
+
+test('nothing of the reader reaches a visitor or a guest', () => {
+  assert.ok(said.length > 6);
+  assert.equal(readerIn(text.owner).length, said.length + 2, 'the scan must find all of it in the owner pages');
+  for (const content of [text.visitor, text.guest, text.closed]) assert.deepEqual(readerIn(content), []);
+  for (const depth of ['visitor', 'guest']) assert.deepEqual(readerIn(readFileSync(catalogOf(depth), 'utf8')), []);
+});
 
 test('nothing served without the gate holds a catalog', async () => {
   assert.ok(!existsSync(`${root}public/pinakes.json`));
@@ -108,7 +126,7 @@ test('nothing served without the gate holds a catalog', async () => {
     ...filesIn(`${root}.next/server/app`).filter(file => !file.startsWith(pages) && !ownerPage(file) && /\.(html|rsc|body|meta)$/.test(file)),
   ].filter(file => /\.(js|css|html|rsc|body|meta|json|map|txt)$/.test(file));
   const content = await textOf(loose);
-  assert.deepEqual([slugsIn(content), datesIn(content)], [[], []]);
+  assert.deepEqual([slugsIn(content), datesIn(content), readerIn(content)], [[], [], []]);
   // Minified code holds single words as strings; a title of three or more is no accident.
   assert.deepEqual(titlesIn(content).filter(title => words(title).split(' ').length > 4), []);
 });
