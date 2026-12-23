@@ -1,6 +1,9 @@
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { NextRequest } from "next/server";
+import { getRewrittenUrl, unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import visitorSlugs from "@/generated/visitor-slugs.json";
+import { config } from "../middleware";
 
 // Real cookie strings, real keys, faked fetch. The cookie reader is never mocked:
 // next/headers only hands over what the request carried.
@@ -19,9 +22,9 @@ let intruder: Keys;
 let fetchMock: ReturnType<typeof vi.fn>;
 let consoleError: ReturnType<typeof vi.spyOn>;
 
-async function sign(opts: { exp?: number; iss?: string; aud?: string; key?: Keys } = {}) {
+async function sign(opts: { email?: string; exp?: number; iss?: string; aud?: string; key?: Keys } = {}) {
   const now = Math.floor(Date.now() / 1000);
-  return new SignJWT({ email: "someone@example.com" })
+  return new SignJWT({ email: opts.email ?? "someone@example.com" })
     .setProtectedHeader({ alg: "ES256", kid: "test-key" })
     .setSubject("user-uuid")
     .setIssuer(opts.iss ?? `${PROJECT}/auth/v1`)
@@ -62,6 +65,7 @@ beforeEach(async () => {
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", PROJECT);
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon-key");
   vi.stubEnv("KHAOS_ID_LOGIN_URL", undefined);
+  vi.stubEnv("KHAOS_OWNER_EMAILS", "owner@example.com");
   const jwk = { ...(await exportJWK(keys.publicKey)), kid: "test-key", alg: "ES256" };
   fetchMock = vi.fn(async (input: unknown) =>
     String(input) === JWKS_URL
@@ -143,7 +147,7 @@ describe("middleware", () => {
     return { res, login: location ? new URL(location) : null };
   }
 
-  it.each(["/", "/pinakes", "/cyril", "/collection", "/topology", "/topology/currents", "/whoami"])(
+  it.each(["/cyril", "/taxonomy.json", "/whoami"])(
     "leaves %s open without a login",
     async (path) => {
       expect((await run(PROD + path)).res.headers.get("x-middleware-next")).toBe("1");
@@ -170,6 +174,79 @@ describe("middleware", () => {
 
   it("redirects a garbage cookie instead of crashing", async () => {
     expect((await run(`${PROD}/vault`, whole("base64-!!!"))).login).not.toBeNull();
+  });
+});
+
+describe("the depth", () => {
+  const OPEN_BOOK = `/book/${visitorSlugs[0]}`;
+  const HIDDEN_BOOK = "/book/no-visitor-may-open-this";
+
+  /** Where the gate leads: a rewritten path, `next`, or `login → <return address>`. */
+  async function lead(path: string, cookies: { name: string; value: string }[] = [], headers = {}) {
+    const { middleware } = await import("../middleware");
+    const cookie = cookies.map(({ name, value }) => `${name}=${encodeURIComponent(value)}`).join("; ");
+    const res = await middleware(new NextRequest(PROD + path, { headers: { ...headers, cookie } }));
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
+    const location = res.headers.get("location");
+    if (location) return `login → ${new URL(location).searchParams.get("redirect_to")!.slice(PROD.length)}`;
+    const rewritten = getRewrittenUrl(res);
+    return rewritten ? rewritten.replace(PROD, "") : "next";
+  }
+  const as = async (email: string, opts = {}) => whole(b64(session(await sign({ email, ...opts }))));
+
+  it.each([
+    ["no cookie", async () => [], "visitor"],
+    ["a garbage cookie", async () => whole("base64-!!!"), "visitor"],
+    ["an expired owner token", () => as("owner@example.com", { exp: -3600 }), "visitor"],
+    ["a forged owner token", () => as("owner@example.com", { key: intruder }), "visitor"],
+    ["a valid token", () => as("someone@example.com"), "guest"],
+    ["the owner's token", () => as("owner@example.com"), "owner"],
+    ["the owner's email in another case", () => as("Owner@Example.COM"), "owner"],
+  ])("%s decides it for every library address", async (_, cookies, depth) => {
+    const jar = await cookies();
+    for (const path of ["/pinakes.json", OPEN_BOOK, "/theme/lean", "/shelf/Agile%20%26%20Lean"]) {
+      expect(await lead(path, jar)).toBe(`/depth/${depth}${path}`);
+    }
+    expect(await lead("/", jar)).toBe(`/depth/${depth}`);
+    expect(await lead(HIDDEN_BOOK, jar)).toBe(depth === "visitor" ? "/depth/closed" : `/depth/${depth}${HIDDEN_BOOK}`);
+    for (const path of ["/pinakes", "/topology", "/topology/currents", "/collection"]) {
+      expect(await lead(path, jar)).toBe({ visitor: "/depth/closed", guest: "/not-found", owner: "next" }[depth]);
+    }
+  });
+
+  it("answers 404 for the internal prefix, however it is spelled, to everyone", async () => {
+    for (const jar of [[], await as("someone@example.com"), await as("owner@example.com")]) {
+      for (const path of [
+        "/depth", "/depth/owner", "/depth/owner/pinakes.json", "/depth/closed", "/depth/owner/x.png", "//depth/owner",
+        "/%64epth/owner", "/%2564epth/owner", "/DEPTH/owner", "/x/..%2fdepth%2fowner", "/x%5cdepth/owner", "/%",
+        "/book/..%2f..%2fdepth%2fowner", "/depth/owner.rsc", "/depth/owner.segments/_tree.segment.rsc",
+      ]) expect(await lead(path, jar), path).toBe("/not-found");
+    }
+  });
+
+  it("lets nothing in the request but the token choose", async () => {
+    const headers = { "x-depth": "owner", "x-middleware-rewrite": "/depth/owner" };
+    const jar = [{ name: "depth", value: "owner" }, { name: "khaos_visitor", value: "x" }];
+    expect(await lead("/?depth=owner&nxtPdepth=owner&q=lean", jar, headers)).toBe("/depth/visitor?q=lean");
+  });
+
+  it("answers 404 for an address the library does not have", async () => {
+    for (const path of ["/book", "/theme/nonsense", "/shelf/constructor", "/theme/lean/x", "/pinakes.json/x"]) {
+      expect(await lead(path), path).toBe("/not-found");
+    }
+  });
+
+  it("leads the sign-in link to the login and back to the same address", async () => {
+    expect(await lead(`${HIDDEN_BOOK}?signin`)).toBe(`login → ${HIDDEN_BOOK}`);
+    expect(await lead("/?signin")).toBe("login → /");
+    expect(await lead("/?signin", await as("someone@example.com"))).toBe("/depth/guest");
+  });
+
+  it("runs on every address that could hold a library page", () => {
+    const covered = (url: string) => unstable_doesMiddlewareMatch({ config, nextConfig: {}, url });
+    for (const url of ["/", "/pinakes.json", OPEN_BOOK, "/depth/owner/x.png", "/depth/owner/pinakes.json"]) {
+      expect(covered(url), url).toBe(true);
+    }
   });
 });
 

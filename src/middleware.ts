@@ -1,30 +1,98 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import visitorSlugs from '@/generated/visitor-slugs.json';
 import { verifySessionCookies } from '@/lib/khaos-id';
 import { buildLoginRedirect } from '@/lib/login-redirect';
+import { CATEGORIES, THEMES } from '@/lib/taxonomy';
+import { getTier } from '@/lib/tiers';
 
-export async function middleware(request: NextRequest) {
-  const { pathname, search, origin } = request.nextUrl;
+/**
+ * The one gate (COT-394). It reads the depth off the verified token and rewrites the public
+ * address to that depth's prerendered page or catalog under /depth. Nothing else may choose.
+ */
+const PREFIX = 'depth';
+const SAME_FOR_ALL = ['/taxonomy.json', '/cyril', '/_next'];
+const OWNER_ONLY = ['/pinakes', '/topology', '/collection'];
 
-  const alwaysPublicRoutes = ['/', '/pinakes', '/pinakes.json', '/taxonomy.json', '/cyril', '/collection', '/whoami', '/topology', '/book', '/theme', '/shelf'];
+const openBooks = new Set<string>(visitorSlugs);
+const shelves = new Set(Object.values(CATEGORIES).flatMap(shelf => Object.keys(shelf)));
 
-  const isAlwaysPublic = alwaysPublicRoutes.some(
-    route => pathname === route || pathname.startsWith(route + '/')
-  );
+const under = (pathname: string, routes: string[]) =>
+  routes.some(route => pathname === route || pathname.startsWith(route + '/'));
 
-  // Static assets are excluded by the matcher below — no dot-based bypass here.
-  // `pathname.includes('.')` would let any gated route containing a dot
-  // (/vault/report.pdf, /admin/v1.2/) skip auth entirely.
-  if (isAlwaysPublic || pathname.startsWith('/_next')) {
-    return NextResponse.next();
+/** Decoded until nothing changes, so no spelling of the prefix slips by. Null when malformed. */
+function decoded(pathname: string): string | null {
+  try {
+    for (let before = ''; before !== pathname; ) [before, pathname] = [pathname, decodeURIComponent(pathname)];
+    return pathname;
+  } catch {
+    return null;
   }
+}
 
-  if (!(await verifySessionCookies(request.cookies.getAll()))) {
+/** The address below a depth, built from known names only. Null when the library has no such address. */
+function libraryPath(pathname: string): string | null {
+  if (pathname === '/') return '';
+  if (pathname === '/pinakes.json') return pathname;
+  const [, kind, name, ...rest] = pathname.split('/');
+  if (!name || rest.length) return null;
+  const known =
+    (kind === 'book' && /^[a-z0-9-]+$/.test(name)) ||
+    (kind === 'theme' && Object.hasOwn(THEMES, name)) ||
+    (kind === 'shelf' && shelves.has(name));
+  return known ? `/${kind}/${encodeURIComponent(name)}` : null;
+}
+
+async function answer(request: NextRequest): Promise<NextResponse> {
+  const { pathname, search, searchParams, origin } = request.nextUrl;
+  // Only the search text travels on: no other parameter can reach the internal route.
+  const rewrite = (path: string) => {
+    const url = new URL(path, origin);
+    const query = searchParams.get('q');
+    if (query) url.searchParams.set('q', query);
+    return NextResponse.rewrite(url);
+  };
+  const notFound = () => rewrite('/not-found');
+
+  const plain = decoded(pathname);
+  if (plain === null || plain.toLowerCase().split(/[\\/]/).includes(PREFIX)) return notFound();
+
+  const claims = await verifySessionCookies(request.cookies.getAll());
+  const depth = getTier(claims);
+
+  // `?signin` is the link on the page: it leads to the login and back to this address.
+  if (depth === 'visitor' && searchParams.has('signin')) {
+    return NextResponse.redirect(buildLoginRedirect(pathname, origin));
+  }
+  if (under(pathname, OWNER_ONLY)) {
+    if (depth === 'owner') return NextResponse.next();
+    return depth === 'visitor' ? rewrite(`/${PREFIX}/closed`) : notFound();
+  }
+  if (pathname === '/' || under(pathname, ['/pinakes.json', '/book', '/theme', '/shelf'])) {
+    const path = libraryPath(plain);
+    if (path === null) return notFound();
+    if (depth === 'visitor' && path.startsWith('/book/') && !openBooks.has(path.slice(6))) {
+      return rewrite(`/${PREFIX}/closed`);
+    }
+    return rewrite(`/${PREFIX}/${depth}${path}`);
+  }
+  // /whoami sends people without a session to the login itself.
+  if (!claims && !under(pathname, ['/whoami'])) {
     return NextResponse.redirect(buildLoginRedirect(pathname + search, origin));
   }
-
   return NextResponse.next();
 }
 
+export async function middleware(request: NextRequest) {
+  if (under(request.nextUrl.pathname, SAME_FOR_ALL)) return NextResponse.next();
+  const response = await answer(request);
+  response.headers.set('Cache-Control', 'private, no-store');
+  return response;
+}
+
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)'],
+  matcher: [
+    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    // The prefix again, without the exceptions for static files.
+    '/depth/:path*',
+  ],
 };
