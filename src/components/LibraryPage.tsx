@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { BookCard } from '@/components/BookCard';
+import { CharacterLink } from '@/components/CharacterBar';
 import SearchBox from '@/components/SearchBox';
 import TesseractCanvas from '@/components/TesseractCanvas';
 import { byNewest, type Book } from '@/lib/search';
@@ -25,7 +26,17 @@ export function LibraryPage({ depth, headline, counted, children }: {
           </div>
           {depth === 'visitor'
             ? <PlainLink href="?signin" className="link text-xs">Sign in</PlainLink>
-            : <PlainLink href="/whoami" className="link text-xs">{depth}</PlainLink>}
+            : (
+              <div className="text-xs">
+                <PlainLink href="/whoami" className="link">{depth}</PlainLink>
+                {depth === 'owner' && (
+                  <span className="muted">
+                    {' · view as '}<CharacterLink as="visitor">visitor</CharacterLink>
+                    {' · '}<CharacterLink as="guest">guest</CharacterLink>
+                  </span>
+                )}
+              </div>
+            )}
         </header>
         <div className={headline ? 'hero' : 'hero compact'}>
           <TesseractCanvas />

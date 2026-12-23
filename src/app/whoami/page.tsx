@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { getVerifiedClaims } from "@/lib/khaos-id";
 import { getTier } from "@/lib/tiers";
 import { buildLoginRedirect } from "@/lib/login-redirect";
@@ -37,10 +37,14 @@ export default async function WhoamiPage({
       ? new Date(claims.exp * 1000).toISOString()
       : "—";
 
+  // The real owner is answered here; the character is only mentioned (COT-397).
+  const tier = getTier(claims);
+  const character = tier === "owner" ? (await cookies()).get("mouseion-as")?.value : undefined;
+
   const rows: Array<[string, string]> = [
     ["sub", formatValue(claims.sub)],
     ["email", formatValue(claims.email)],
-    ["tier", getTier(claims)],
+    ["tier", tier],
     ["iss", formatValue(claims.iss)],
     ["exp", `${formatValue(claims.exp)} (${expIso})`],
   ];
@@ -91,6 +95,12 @@ export default async function WhoamiPage({
           </div>
         ))}
       </dl>
+
+      {(character === "visitor" || character === "guest") && (
+        <p className="text-sm" style={{ color: "#EB9929", fontFamily: "var(--font-mono)" }}>
+          tier owner, viewing as {character}
+        </p>
+      )}
     </main>
   );
 }
