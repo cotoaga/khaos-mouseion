@@ -1,20 +1,21 @@
 /**
- * Tier seam — the warren's hospitality layer (COT-86).
+ * Tier seam — the warren's hospitality layer (COT-86, COT-394).
  *
- * khaos-id answers "who is this?" — this module answers "how welcome are they?"
+ * khaos-id answers "who is this?" — this module answers "how deep may they see?"
  * That separation is the ratified architecture (Option B): identity is
  * federated, authorization is per-warren. khaos-pluto copies this file.
  *
- * Core rule: AUTHENTICATED ≠ INVITED. A valid khaos-id session whose email
- * is on no list is still a visitor. Identity is not hospitality.
+ * Core rule: A VALID SESSION IS A GUEST. The old rule "authenticated is not
+ * invited" is retired: khaos-id admits an account only after Kurt's review
+ * (COT-384), so the invitation has already happened there. khaos-id's own
+ * level `user` counts as guest here. The owner is named by email.
  *
- * v1 is deliberately stupid-simple: env allowlists, one pure function.
- * Migration to federation-level roles (Option A) or a guests table is a
- * one-file swap behind this seam — callers only ever see getTier().
+ * Callers only ever see getTier().
  */
 import type { JWTPayload } from "jose";
 
-export type Tier = "visitor" | "guest" | "owner";
+export const TIERS = ["visitor", "guest", "owner"] as const;
+export type Tier = (typeof TIERS)[number];
 
 /** Parse a comma-separated env allowlist: trimmed, lowercased, empties dropped. */
 export function parseAllowlist(raw: string | undefined): string[] {
@@ -32,13 +33,6 @@ export function getTier(claims: JWTPayload | null): Tier {
   if (!claims) return "visitor";
   const email =
     typeof claims.email === "string" ? claims.email.trim().toLowerCase() : null;
-  if (!email) return "visitor";
-
-  if (parseAllowlist(process.env.KHAOS_OWNER_EMAILS).includes(email)) {
-    return "owner";
-  }
-  if (parseAllowlist(process.env.KHAOS_GUEST_EMAILS).includes(email)) {
-    return "guest";
-  }
-  return "visitor";
+  const owners = parseAllowlist(process.env.KHAOS_OWNER_EMAILS);
+  return email && owners.includes(email) ? "owner" : "guest";
 }

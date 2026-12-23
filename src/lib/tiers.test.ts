@@ -19,10 +19,9 @@ describe("parseAllowlist", () => {
   });
 });
 
-describe("getTier — authenticated is not invited", () => {
+describe("getTier — a valid session is a guest", () => {
   beforeEach(() => {
     vi.stubEnv("KHAOS_OWNER_EMAILS", "kurt@cotoaga.de");
-    vi.stubEnv("KHAOS_GUEST_EMAILS", "ford@betelgeuse.io, trillian@heartofgold.ship");
   });
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -36,28 +35,18 @@ describe("getTier — authenticated is not invited", () => {
     expect(getTier(claims("Kurt@Cotoaga.DE"))).toBe("owner");
   });
 
-  it("guest email → guest", () => {
-    expect(getTier(claims("trillian@heartofgold.ship"))).toBe("guest");
+  it("any other valid session → guest, khaos-id's level `user` included", () => {
+    expect(getTier(claims("zaphod@president.gov"))).toBe("guest");
+    expect(getTier({ ...claims("ford@betelgeuse.io"), app_metadata: { tier: "user" } })).toBe("guest");
   });
 
-  it("valid identity, no invitation → visitor (the core rule)", () => {
-    expect(getTier(claims("zaphod@president.gov"))).toBe("visitor");
+  it("claims without a usable email → guest, never owner", () => {
+    for (const email of [undefined, 42, ""]) expect(getTier(claims(email))).toBe("guest");
   });
 
-  it("claims without a usable email → visitor", () => {
-    expect(getTier(claims())).toBe("visitor");
-    expect(getTier(claims(42))).toBe("visitor");
-    expect(getTier(claims(""))).toBe("visitor");
-  });
-
-  it("owner beats guest when listed in both", () => {
-    vi.stubEnv("KHAOS_GUEST_EMAILS", "kurt@cotoaga.de");
-    expect(getTier(claims("kurt@cotoaga.de"))).toBe("owner");
-  });
-
-  it("empty env config → everyone authenticated is still a visitor", () => {
+  it("no owner configured → nobody is the owner", () => {
     vi.stubEnv("KHAOS_OWNER_EMAILS", "");
-    vi.stubEnv("KHAOS_GUEST_EMAILS", "");
-    expect(getTier(claims("kurt@cotoaga.de"))).toBe("visitor");
+    expect(getTier(claims("kurt@cotoaga.de"))).toBe("guest");
+    expect(getTier(claims(""))).toBe("guest");
   });
 });
