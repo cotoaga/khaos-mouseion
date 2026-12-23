@@ -11,6 +11,14 @@ const outPath = join(__dirname, '../public/pinakes.json');
 const taxonomyPath = join(__dirname, '../public/taxonomy.json');
 
 const catalog = readCatalog();
+
+// The lock: nothing outside the taxonomy reaches public/. Review items never fail.
+const violations = validateCatalog(catalog).filter(f => f.level === 'violation').length;
+if (violations) {
+  console.error(`Build stopped: ${violations} taxonomy violation(s) in the catalog. List them with: npm run validate:catalog`);
+  process.exit(1);
+}
+
 const themes = new Set();
 const categories = new Set();
 const mediums = new Set();
@@ -46,7 +54,3 @@ const output = {
 writeFileSync(outPath, JSON.stringify(output));
 writeFileSync(taxonomyPath, JSON.stringify({ version: TAXONOMY_VERSION, categories: CATEGORIES, themes: THEMES }));
 console.log(`pinakes.json: ${books.length} books · ${themes.size} themes · ${categories.size} categories · ${mediums.size} mediums`);
-
-// Report only (COT-291). Flips to a failing build once the data is clean and the rulings are in.
-const violations = validateCatalog(catalog).filter(f => f.level === 'violation').length;
-if (violations) console.warn(`taxonomy v${TAXONOMY_VERSION}: ${violations} violations — npm run validate:catalog`);
