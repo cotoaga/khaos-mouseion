@@ -45,8 +45,10 @@ describe("deriveCynefin", () => {
     expect(deriveCynefin(book(over))).toBe(domain);
   });
 
-  it("puts chaos before complexity — provisional, open ruling", () => {
-    expect(deriveCynefin(book({ themes: ["complexity", "chaos"] }))).toBe("Chaotic");
+  it("puts chaos before complexity, and does not ask about it", () => {
+    const both = book({ themes: ["complexity", "chaos", "identity"] });
+    expect(deriveCynefin(both)).toBe("Chaotic");
+    expect(validateCatalog([both])).toEqual([]);
   });
 });
 
@@ -103,10 +105,12 @@ describe("validateCatalog", () => {
     expect(checks(book(over))).toEqual([`violation:${check}`]);
   });
 
-  it("only asks for review where a rule is open or blank is legitimate", () => {
+  it("only asks for review where a human must look", () => {
     expect(checks(book({ released: "" }))).toEqual(["review:missing year"]);
-    expect(checks(book({ type: "Reference", category: "Technical", themes: ["digital", "agile"] })))
-      .toEqual(["review:fewer than 3 themes"]);
+    const reference = { type: "Reference", category: "Technical" };
+    expect(checks(book({ ...reference, themes: ["digital", "agile"] }))).toEqual([]);
+    expect(checks(book({ ...reference, themes: ["digital"] }))).toEqual(["review:fewer than 3 themes"]);
+    expect(checks(book({ themes: ["digital", "agile"] }))).toEqual(["review:fewer than 3 themes"]);
   });
 
   it("finds the same work twice", () => {

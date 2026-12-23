@@ -128,8 +128,8 @@ export function deriveCynefin({ type, category, methodology, themes }: Classifie
   ) return 'Complicated';
   if (['Complexity', 'Systems Thinking', 'Organization'].includes(category)) return 'Complex';
   if (['Philosophy', 'Consciousness', 'Eastern Philosophy'].includes(category)) return 'Aporetic';
-  // OPEN RULING (COT-291): v1.2 states no precedence between theme rules, but its
-  // table lists Complex above Chaotic. Chaotic first is provisional; swap to flip.
+  // v1.2 states no precedence between theme rules, and its table lists Complex above
+  // Chaotic. Kurt ruled on 2026-12-23: chaos first (COT-398).
   if (themes.includes('chaos')) return 'Chaotic';
   if (themes.includes('complexity') || themes.includes('emergence')) return 'Complex';
   return 'Confused';

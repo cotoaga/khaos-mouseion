@@ -5,12 +5,12 @@
  *   npm run validate:catalog -- --fail    exit 1 on any enum violation
  *
  * `violation` = outside the taxonomy document. `review` = a human must look;
- * never fails, because the rule is open (theme minimum) or blank is legitimate.
+ * never fails, because a thin theme list or a blank can be legitimate.
  */
 import { readFileSync } from 'fs';
 import { pathToFileURL } from 'url';
 import {
-  CATEGORIES, MEDIUMS, METHODOLOGIES, THEMES, deriveCynefin, splitMedium,
+  CATEGORIES, MEDIUMS, METHODOLOGIES, THEMES, splitMedium,
 } from '../src/lib/taxonomy.ts';
 
 const csvUrl = new URL('../data/library_enriched_v1_2.csv', import.meta.url);
@@ -93,12 +93,9 @@ export function validateCatalog(books) {
     if (b.released > b.read.slice(0, 4) && b.read) {
       add('review', 'released after purchase', 'Released', `${b.released} > ${b.read}`);
     }
-    if (b.themes.length < 3) {
+    // Kurt, 2026-12-23: a Reference work needs 2 themes, every other 3.
+    if (b.themes.length < (b.type === 'Reference' ? 2 : 3)) {
       add('review', 'fewer than 3 themes', 'Theme', `${b.themes.length}: ${b.themes.join(', ')}`);
-    }
-    // Rows whose Cynefin domain changes if the open chaos/complexity ruling flips.
-    if (deriveCynefin(b) === 'Chaotic' && deriveCynefin({ ...b, themes: b.themes.filter(t => t !== 'chaos') }) === 'Complex') {
-      add('review', 'chaos vs complex', 'Theme', b.themes.join(', '));
     }
   }
   return findings;
