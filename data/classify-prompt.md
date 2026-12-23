@@ -6,7 +6,7 @@ Library infrastructure, not a one-off. The same prompt classifies an intake batc
 
 **Input:** rows `Title, Author, Purchased, Medium` (Released optional). Batches of ≤ 40.
 **Output:** the same rows with `Released, Type, Category, Methodology, Theme1..Theme5` filled. CSV, no prose, no new columns.
-**Validator runs after, not instead:** `scripts/validate-catalog.py` rejects any value outside the enums below. The classifier never proposes new values; a real gap is a taxonomy amendment Kurt rules on.
+**Validator runs after, not instead:** `scripts/validate-catalog.mjs` rejects any value outside the enums below. The classifier never proposes new values; a real gap is a taxonomy amendment Kurt rules on.
 
 ## The one question per column
 

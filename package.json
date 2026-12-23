@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "generate": "node scripts/build-pinakes.mjs",
+    "validate:catalog": "node scripts/validate-catalog.mjs",
     "dev": "node scripts/build-pinakes.mjs && next dev",
     "build": "node scripts/build-pinakes.mjs && next build",
     "start": "next start",
