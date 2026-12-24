@@ -92,19 +92,31 @@ describe('sameMethod', () => {
 });
 
 describe('sameAuthor', () => {
-  const me = book('me', { author: 'X' });
-  it('matches the exact author string, oldest purchase first', () => {
+  const by = (title: string, author: string, released = '2000') => book(title, { author, released });
+  const me = by('me', 'X');
+  it('is uncapped, oldest release first, then by title, works without a year last', () => {
     const list = [
-      me, book('late', { author: 'X', read: '2022-01-01' }), book('early', { author: 'X', read: '2012-01-01' }),
-      book('duo', { author: 'X & Y' }),
+      me, by('no year', 'X', ''), by('b', 'X', '2001'), by('a', 'X', '2001'), by('old', 'X', '1990'),
+      ...many(20, { author: 'X', released: '2010' }),
     ];
-    expect(titles(sameAuthor(me, list))).toEqual(['early', 'late']);
+    const found = titles(sameAuthor(me, list));
+    expect(found).toHaveLength(24);
+    expect(found.slice(0, 3)).toEqual(['old', 'a', 'b']);
+    expect(found.at(-1)).toBe('no year');
   });
-  it('puts the newest release first without purchase dates', () => {
-    const list = ['1999', '2010'].map(released => book(released, { author: 'X', released, read: undefined }));
-    expect(titles(sameAuthor(me, list))).toEqual(['2010', '1999']);
+  it('links co-authors and solo works both ways, and names the shared author', () => {
+    const list = [by('duo', 'X & Y'), by('x', 'X'), by('y', 'Y'), by('both', 'Y & X')];
+    expect(sameAuthor(list[0], list).map(n => [n.book.title, n.why]))
+      .toEqual([['both', undefined], ['x', 'X'], ['y', 'Y']]);
+    expect(titles(sameAuthor(list[2], list))).toEqual(['both', 'duo']);
   });
-  it('is empty for a one-off author', () => {
-    expect(sameAuthor(me, [me, book('x')])).toEqual([]);
+  it('does not take a translator for an author', () => {
+    const list = [by('Odyssey', 'Homer (tr. Emily Wilson)'), by('hers', 'Emily Wilson'), by('Iliad', 'Homer')];
+    expect(titles(sameAuthor(list[0], list))).toEqual(['Iliad']);
+    expect(sameAuthor(list[1], list)).toEqual([]);
+  });
+  it('matches whole names, trimmed and case folded, and nothing fuzzier', () => {
+    const list = [me, by('case', ' x '), by('initial', 'X F.'), by('part', 'Xavier')];
+    expect(titles(sameAuthor(me, list))).toEqual(['case']);
   });
 });

@@ -83,6 +83,9 @@ export default async function BookPage({ params }: Props) {
           </div>
         </section>
       )}
+      <Shelf title="Same author" hint="everything else here by this hand, oldest first">
+        {sameAuthor(book, books).map(n => card(n.book, n.why))}
+      </Shelf>
       <Shelf title="Same currents" hint="ranked by shared themes, rare themes count more">
         {sameCurrents(book, books, weights).map(n => card(n.book, n.shared.join(' · ')))}
       </Shelf>
@@ -97,7 +100,6 @@ export default async function BookPage({ params }: Props) {
       <Shelf title="Same method" hint={`also teaches ${book.methodology}`}>
         {sameMethod(book, books, weights).map(other => card(other))}
       </Shelf>
-      <Shelf title="Same author">{sameAuthor(book, books).map(other => card(other))}</Shelf>
     </LibraryPage>
   );
 }

@@ -1,4 +1,4 @@
-import { byNewest, type Book } from './search';
+import type { Book } from './search';
 
 const SHELF_SIZE = 14;
 const ARRIVAL_DAYS = 56;
@@ -69,10 +69,25 @@ export function sameMethod(book: Book, books: Book[], weights: ThemeWeights): Bo
     .map(n => n.book);
 }
 
-/** Oldest purchase first; in a catalog without purchase dates, newest release first. */
-export function sameAuthor(book: Book, books: Book[]): Book[] {
+/** The names in an author field. A translator, `(tr. Name)`, is not one of them. */
+const authorsOf = ({ author }: Book) =>
+  author.replace(/\(tr\.[^)]*\)/g, '').split(' & ').map(name => name.trim());
+
+/**
+ * Every other work sharing an author name, oldest release first, works without a year last.
+ * `why` names the shared authors when they are not all of this book's.
+ */
+export function sameAuthor(book: Book, books: Book[]): { book: Book; why?: string }[] {
+  const names = authorsOf(book);
+  const year = (other: Book) => other.released || '9999';
   return books
-    .filter(other => other !== book && other.author === book.author)
-    .sort((a, b) => (a.read && b.read ? a.read.localeCompare(b.read) : byNewest(a, b)))
-    .slice(0, SHELF_SIZE);
+    .filter(other => other !== book)
+    .flatMap(other => {
+      const theirs = new Set(authorsOf(other).map(name => name.toLowerCase()));
+      const shared = names.filter(name => theirs.has(name.toLowerCase()));
+      return shared.length
+        ? [{ book: other, why: shared.length < names.length ? shared.join(' & ') : undefined }]
+        : [];
+    })
+    .sort((a, b) => year(a.book).localeCompare(year(b.book)) || a.book.title.localeCompare(b.book.title));
 }
