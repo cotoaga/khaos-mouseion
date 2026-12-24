@@ -9,6 +9,8 @@ import {
   deriveCynefin,
   deriveTetra,
   splitMedium,
+  tetraPoints,
+  tetraReasons,
 } from "./taxonomy";
 
 function book(over = {}) {
@@ -82,16 +84,26 @@ describe("deriveTetra", () => {
 describe("cynefinHits", () => {
   it("leads with the answer of deriveCynefin, for every book in the catalog", () => {
     expect(catalog.length).toBeGreaterThan(1000);
-    for (const b of catalog) expect(cynefinHits(b)[0]?.domain ?? "N/A", b.title).toBe(deriveCynefin(b));
+    for (const b of catalog) {
+      const said = b.type === "Story" ? "N/A" : cynefinHits(b)[0]?.domain;
+      expect(said, b.title).toBe(deriveCynefin(b));
+    }
   });
 
   it("names every rule that fires, in rule order", () => {
     expect(cynefinHits(row("Antifragile"))).toEqual([
-      { domain: "Chaotic", reason: "theme chaos" },
-      { domain: "Complex", reason: "theme complexity" },
+      { domain: "Chaotic", reason: "theme chaos", kind: "theme" },
+      { domain: "Complex", reason: "theme complexity", kind: "theme" },
     ]);
     expect(cynefinHits(book())).toEqual([{ domain: "Confused", reason: "no rule fires" }]);
-    expect(cynefinHits(book({ type: "Story", themes: ["chaos"] }))).toEqual([]);
+    expect(cynefinHits(row("Der Fürst"))[0]).toMatchObject({ domain: "Complicated", kind: "placed" });
+  });
+
+  it("lights a story through its themes only", () => {
+    const story = { type: "Story", category: "Strategy", methodology: "TOC" };
+    expect(cynefinHits(book({ ...story, themes: ["chaos"] })))
+      .toEqual([{ domain: "Chaotic", reason: "theme chaos", kind: "theme" }]);
+    expect(cynefinHits(book(story))).toEqual([]);
   });
 
   // Pinned on 88b7024. A change to the catalog or to a rule moves it: then update it, on purpose.
@@ -99,6 +111,24 @@ describe("cynefinHits", () => {
     const answers = JSON.stringify(catalog.map(b => [deriveCynefin(b), deriveTetra(b)]));
     expect(createHash("sha256").update(answers).digest("hex"))
       .toBe("9b5a82e9ec2ca0bddb359a04637290291640565c52ffab150272275a8529f0fc");
+  });
+});
+
+describe("tetraPoints and tetraReasons", () => {
+  it("are what deriveTetra normalizes, for every book", () => {
+    for (const b of catalog) {
+      const points = Object.values(tetraPoints(b));
+      const total = points.reduce((a, p) => a + p, 0) || 1;
+      expect(Object.values(deriveTetra(b)), b.title).toEqual(points.map(p => p / total));
+    }
+  });
+
+  it("name shelf and themes, strongest face first, and nothing without a match", () => {
+    expect(tetraReasons(row("The Odyssey"))).toBe("Business, because of theme strategy.");
+    expect(tetraReasons(row("Thinking in Systems"))).toBe(
+      "Complexity, because of shelf Systems Thinking and themes complexity, emergence, systems-thinking. " +
+      "Delivery, because of theme flow.");
+    expect(tetraReasons(book())).toBe("");
   });
 });
 

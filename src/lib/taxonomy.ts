@@ -135,27 +135,31 @@ export function deriveCynefin({ type, category, methodology, themes }: Classifie
   return 'Confused';
 }
 
-export interface Hit { domain: Exclude<Cynefin, 'N/A'>; reason: string }
+/** `placed`: fired by type, method or shelf. `theme`: by a theme alone. Confused has neither. */
+export interface Hit { domain: Exclude<Cynefin, 'N/A'>; reason: string; kind?: 'placed' | 'theme' }
 
-/** Every rule of `deriveCynefin` that fires, in its order: the first hit is its answer. */
+/**
+ * Every rule of `deriveCynefin` that fires, in its order: the first hit is its answer.
+ * A story is the exception: `deriveCynefin` says N/A, and only its theme rules are reported.
+ */
 export function cynefinHits({ type, category, methodology, themes }: Classified): Hit[] {
-  if (type === 'Story') return [];
+  const story = type === 'Story';
   const hits: Hit[] = [];
-  const rule = (domain: Hit['domain'], ...reasons: (string | false)[]) => {
+  const rule = (kind: Hit['kind'], domain: Hit['domain'], ...reasons: (string | false)[]) => {
     const reason = reasons.filter(Boolean).join(' and ');
-    if (reason) hits.push({ domain, reason });
+    if (reason && !(story && kind === 'placed')) hits.push({ domain, reason, kind });
   };
   const shelf = (...names: string[]) => names.includes(category) && `shelf ${category}`;
   const method = (...names: string[]) => names.includes(methodology) && `method ${methodology}`;
   const theme = (name: string) => themes.includes(name) && `theme ${name}`;
 
-  rule('Clear', type === 'Reference' && 'type Reference', method('Scrum', 'Six-Sigma'));
-  rule('Complicated', shelf('Strategy', 'Science', 'Math', 'Computer Science'), method('Wardley', 'TOC'));
-  rule('Complex', shelf('Complexity', 'Systems Thinking', 'Organization'));
-  rule('Aporetic', shelf('Philosophy', 'Consciousness', 'Eastern Philosophy'));
-  rule('Chaotic', theme('chaos'));
-  rule('Complex', theme('complexity'), theme('emergence'));
-  return hits.length ? hits : [{ domain: 'Confused', reason: 'no rule fires' }];
+  rule('placed', 'Clear', type === 'Reference' && 'type Reference', method('Scrum', 'Six-Sigma'));
+  rule('placed', 'Complicated', shelf('Strategy', 'Science', 'Math', 'Computer Science'), method('Wardley', 'TOC'));
+  rule('placed', 'Complex', shelf('Complexity', 'Systems Thinking', 'Organization'));
+  rule('placed', 'Aporetic', shelf('Philosophy', 'Consciousness', 'Eastern Philosophy'));
+  rule('theme', 'Chaotic', theme('chaos'));
+  rule('theme', 'Complex', theme('complexity'), theme('emergence'));
+  return hits.length || story ? hits : [{ domain: 'Confused', reason: 'no rule fires' }];
 }
 
 export type Face = 'business' | 'delivery' | 'design' | 'complexity';
@@ -180,17 +184,22 @@ const FACES: Record<Face, { categories: string[]; themes: string[] }> = {
   },
 };
 
-/** Category match 2, each matching theme 1, normalized. No match → all zero, not 0.25 each. */
-export function deriveTetra({ category, themes }: Classified): Tetra {
+/** Category match 2, each matching theme 1: the signal before it is normalized. */
+export function tetraPoints({ category, themes }: Classified): Tetra {
   const score = (face: Face) =>
     (FACES[face].categories.includes(category) ? 2 : 0) +
     themes.filter(t => FACES[face].themes.includes(t)).length;
-  const raw: Tetra = {
+  return {
     business: score('business'),
     delivery: score('delivery'),
     design: score('design'),
     complexity: score('complexity'),
   };
+}
+
+/** The points as shares of their sum. No match → all zero, not 0.25 each. */
+export function deriveTetra(book: Classified): Tetra {
+  const raw = tetraPoints(book);
   const total = raw.business + raw.delivery + raw.design + raw.complexity || 1;
   return {
     business: raw.business / total,
@@ -198,6 +207,23 @@ export function deriveTetra({ category, themes }: Classified): Tetra {
     design: raw.design / total,
     complexity: raw.complexity / total,
   };
+}
+
+/** Why each face has its points, strongest first: "Business, because of theme strategy." */
+export function tetraReasons(book: Classified): string {
+  const points = tetraPoints(book);
+  return (Object.keys(FACES) as Face[])
+    .filter(face => points[face] > 0)
+    .sort((a, b) => points[b] - points[a])
+    .map(face => {
+      const themes = book.themes.filter(t => FACES[face].themes.includes(t)).sort();
+      const because = [
+        FACES[face].categories.includes(book.category) && `shelf ${book.category}`,
+        themes.length > 0 && `theme${themes.length > 1 ? 's' : ''} ${themes.join(', ')}`,
+      ].filter(Boolean).join(' and ');
+      return `${face[0].toUpperCase()}${face.slice(1)}, because of ${because}.`;
+    })
+    .join(' ');
 }
 
 export function splitMedium(medium: string): string[] {
