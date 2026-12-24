@@ -99,7 +99,7 @@ export default async function WhoamiPage({
 
       {(character === "visitor" || character === "guest") && (
         <p className="text-sm" style={{ color: "#EB9929", fontFamily: "var(--font-mono)" }}>
-          tier owner, viewing as {character}
+          depth owner, viewing as {character}
         </p>
       )}
     </main>
