@@ -135,6 +135,29 @@ export function deriveCynefin({ type, category, methodology, themes }: Classifie
   return 'Confused';
 }
 
+export interface Hit { domain: Exclude<Cynefin, 'N/A'>; reason: string }
+
+/** Every rule of `deriveCynefin` that fires, in its order: the first hit is its answer. */
+export function cynefinHits({ type, category, methodology, themes }: Classified): Hit[] {
+  if (type === 'Story') return [];
+  const hits: Hit[] = [];
+  const rule = (domain: Hit['domain'], ...reasons: (string | false)[]) => {
+    const reason = reasons.filter(Boolean).join(' and ');
+    if (reason) hits.push({ domain, reason });
+  };
+  const shelf = (...names: string[]) => names.includes(category) && `shelf ${category}`;
+  const method = (...names: string[]) => names.includes(methodology) && `method ${methodology}`;
+  const theme = (name: string) => themes.includes(name) && `theme ${name}`;
+
+  rule('Clear', type === 'Reference' && 'type Reference', method('Scrum', 'Six-Sigma'));
+  rule('Complicated', shelf('Strategy', 'Science', 'Math', 'Computer Science'), method('Wardley', 'TOC'));
+  rule('Complex', shelf('Complexity', 'Systems Thinking', 'Organization'));
+  rule('Aporetic', shelf('Philosophy', 'Consciousness', 'Eastern Philosophy'));
+  rule('Chaotic', theme('chaos'));
+  rule('Complex', theme('complexity'), theme('emergence'));
+  return hits.length ? hits : [{ domain: 'Confused', reason: 'no rule fires' }];
+}
+
 export type Face = 'business' | 'delivery' | 'design' | 'complexity';
 export type Tetra = Record<Face, number>;
 

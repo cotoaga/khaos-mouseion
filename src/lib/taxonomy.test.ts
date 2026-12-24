@@ -1,9 +1,11 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { readCatalog, validateCatalog } from "../../scripts/validate-catalog.mjs";
 import {
   CATEGORIES,
   METHODOLOGIES,
   THEMES,
+  cynefinHits,
   deriveCynefin,
   deriveTetra,
   splitMedium,
@@ -74,6 +76,29 @@ describe("deriveTetra", () => {
       const sum = Object.values(deriveTetra(b)).reduce((a, w) => a + w, 0);
       if (sum !== 0) expect(sum).toBeCloseTo(1, 10);
     }
+  });
+});
+
+describe("cynefinHits", () => {
+  it("leads with the answer of deriveCynefin, for every book in the catalog", () => {
+    expect(catalog.length).toBeGreaterThan(1000);
+    for (const b of catalog) expect(cynefinHits(b)[0]?.domain ?? "N/A", b.title).toBe(deriveCynefin(b));
+  });
+
+  it("names every rule that fires, in rule order", () => {
+    expect(cynefinHits(row("Antifragile"))).toEqual([
+      { domain: "Chaotic", reason: "theme chaos" },
+      { domain: "Complex", reason: "theme complexity" },
+    ]);
+    expect(cynefinHits(book())).toEqual([{ domain: "Confused", reason: "no rule fires" }]);
+    expect(cynefinHits(book({ type: "Story", themes: ["chaos"] }))).toEqual([]);
+  });
+
+  // Pinned on 88b7024. A change to the catalog or to a rule moves it: then update it, on purpose.
+  it("leaves deriveCynefin and deriveTetra answering as before, for every book", () => {
+    const answers = JSON.stringify(catalog.map(b => [deriveCynefin(b), deriveTetra(b)]));
+    expect(createHash("sha256").update(answers).digest("hex"))
+      .toBe("9b5a82e9ec2ca0bddb359a04637290291640565c52ffab150272275a8529f0fc");
   });
 });
 
