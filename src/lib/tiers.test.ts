@@ -44,7 +44,25 @@ describe("getTier — a valid session is a guest", () => {
     for (const email of [undefined, 42, ""]) expect(getTier(claims(email))).toBe("guest");
   });
 
-  it("no owner configured → nobody is the owner", () => {
+  it("KHAOS-Id's root is the owner, with or without the list", () => {
+    expect(getTier({ ...claims("zaphod@president.gov"), tier: "root" })).toBe("owner");
+    vi.stubEnv("KHAOS_OWNER_EMAILS", "");
+    expect(getTier({ ...claims(), tier: "root" })).toBe("owner");
+  });
+
+  it.each([
+    { tier: "user" },
+    { tier: "guest" },
+    { tier: "Root" },
+    { tier: ["root"] },
+    { role: "root" },
+    { app_metadata: { tier: "root" } },
+    { user_metadata: { tier: "root" } },
+  ])("%j does not make an owner", (extra) => {
+    expect(getTier({ ...claims("ford@betelgeuse.io"), ...extra })).toBe("guest");
+  });
+
+  it("no root claim and no owner configured → nobody is the owner", () => {
     vi.stubEnv("KHAOS_OWNER_EMAILS", "");
     expect(getTier(claims("kurt@cotoaga.de"))).toBe("guest");
     expect(getTier(claims(""))).toBe("guest");

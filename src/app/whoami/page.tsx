@@ -44,7 +44,8 @@ export default async function WhoamiPage({
   const rows: Array<[string, string]> = [
     ["sub", formatValue(claims.sub)],
     ["email", formatValue(claims.email)],
-    ["tier", tier],
+    ["KHAOS-Id level", claims.tier === undefined ? "none" : formatValue(claims.tier)],
+    ["depth", tier],
     ["iss", formatValue(claims.iss)],
     ["exp", `${formatValue(claims.exp)} (${expIso})`],
   ];
@@ -83,7 +84,7 @@ export default async function WhoamiPage({
       </p>
 
       <dl
-        className="grid grid-cols-[6rem_1fr] gap-x-4 gap-y-2 text-sm"
+        className="grid grid-cols-[9rem_1fr] gap-x-4 gap-y-2 text-sm"
         style={{ fontFamily: "var(--font-mono)" }}
       >
         {rows.map(([label, value]) => (

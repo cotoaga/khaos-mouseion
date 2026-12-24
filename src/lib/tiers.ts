@@ -8,7 +8,11 @@
  * Core rule: A VALID SESSION IS A GUEST. The old rule "authenticated is not
  * invited" is retired: khaos-id admits an account only after Kurt's review
  * (COT-384), so the invitation has already happened there. khaos-id's own
- * level `user` counts as guest here. The owner is named by email.
+ * level `user` counts as guest here.
+ *
+ * The one exception to "authorization is per-warren" (COT-400, Kurt's "Go!",
+ * 2026-12-24): root is identity, not hospitality. KHAOS-Id's signed top-level
+ * claim `tier: "root"` makes the owner. The email list is an extra, optional way.
  *
  * Callers only ever see getTier().
  */
@@ -31,6 +35,7 @@ export function parseAllowlist(raw: string | undefined): string[] {
  */
 export function getTier(claims: JWTPayload | null): Tier {
   if (!claims) return "visitor";
+  if (claims.tier === "root") return "owner";
   const email =
     typeof claims.email === "string" ? claims.email.trim().toLowerCase() : null;
   const owners = parseAllowlist(process.env.KHAOS_OWNER_EMAILS);
