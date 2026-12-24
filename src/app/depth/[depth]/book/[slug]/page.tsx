@@ -1,17 +1,17 @@
 import type { ReactNode } from 'react';
 import type { Metadata } from 'next';
 import { BookCard, Chip } from '@/components/BookCard';
+import { CynefinMap } from '@/components/CynefinMap';
 import { BackLink, LibraryPage } from '@/components/LibraryPage';
+import { Tetrahedron } from '@/components/Tetrahedron';
 import { libraryOf } from '@/lib/library';
 import {
   arrivedWith, daysApart, sameAuthor, sameCurrents, sameMethod, writtenInItsTime,
 } from '@/lib/neighbours';
 import type { Book } from '@/lib/search';
-import { splitMedium, type Face } from '@/lib/taxonomy';
+import { cynefinHits, splitMedium } from '@/lib/taxonomy';
 
 type Props = { params: Promise<{ depth: string; slug: string }> };
-
-const FACES: Face[] = ['business', 'delivery', 'design', 'complexity'];
 
 export const dynamicParams = false;
 
@@ -51,8 +51,9 @@ export default async function BookPage({ params }: Props) {
   const { depth, slug } = await params;
   const { books, booksBySlug, weights } = libraryOf(depth);
   const book = booksBySlug.get(slug)!;
-  // All four weights are zero when no face matches: nothing to show, not four zeros.
-  const hasFaces = FACES.some(face => book.tetra[face] > 0);
+  // All four weights are zero when no face matches, and no rule places a story: then no glyph.
+  const hasFaces = Object.values(book.tetra).some(share => share > 0);
+  const hits = cynefinHits(book);
 
   return (
     <LibraryPage depth={depth}>
@@ -72,17 +73,16 @@ export default async function BookPage({ params }: Props) {
           <span className="chip mono">Method: {book.methodology || '—'}</span>
           <span className="chip mono">Cynefin: {book.cynefin}</span>
         </div>
-        {hasFaces && (
-          <div className="faces capitalize">
-            {FACES.map(face => (
-              <div key={face} className={book.tetra[face] >= 0.25 ? undefined : 'muted'}>
-                <i><i style={{ width: `${book.tetra[face] * 100}%` }} /></i>
-                {face} {Math.round(book.tetra[face] * 100)}%
-              </div>
-            ))}
-          </div>
-        )}
       </section>
+      {(hasFaces || hits.length > 0) && (
+        <section>
+          <h2>How this book is placed</h2>
+          <div className="placed">
+            {hasFaces && <Tetrahedron shares={book.tetra} />}
+            {hits.length > 0 && <CynefinMap hits={hits} />}
+          </div>
+        </section>
+      )}
       <Shelf title="Same currents" hint="ranked by shared themes, rare themes count more">
         {sameCurrents(book, books, weights).map(n => card(n.book, n.shared.join(' · ')))}
       </Shelf>

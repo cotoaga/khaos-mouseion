@@ -125,9 +125,16 @@ body:has(> .library) { background: var(--lib-ground); }
   .card i { font-style: normal; font-size: 11px; color: var(--lib-act); }
   .card .mono { display: flex; justify-content: space-between; gap: 8px; margin-top: auto; font-size: 11px; }
 
-  .faces { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; max-width: 520px; margin-top: 14px; font-size: 11px; }
-  .faces i { display: block; height: 4px; margin-bottom: 4px; background: var(--lib-line); }
-  .faces i i { background: var(--lib-notice); }
+  .placed { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px; }
+  .placed > * { flex: 0 1 240px; min-width: 0; }
+  .placed canvas, .placed svg { display: block; width: 100%; aspect-ratio: 1; }
+  .placed svg text { font-family: var(--font-mono), monospace; text-anchor: middle; dominant-baseline: middle; }
+  .placed p { margin-top: 8px; }
+  .legend li { display: grid; grid-template-columns: 8px 11ch 1fr 4ch; align-items: center; gap: 8px; text-align: right; }
+  .legend li > :nth-child(2) { text-align: left; }
+  .legend i { height: 8px; }
+  .legend b { height: 4px; background: var(--lib-line); }
+  .legend b i { display: block; height: 100%; }
 
   .finds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr)); gap: 10px; }
   .find { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 16px; background: var(--lib-surface); border: 1px solid var(--lib-line); }
@@ -153,6 +160,5 @@ body:has(> .library) { background: var(--lib-ground); }
     .hero { grid-template-columns: minmax(0, 1fr); gap: 8px; }
     .hero canvas { height: 285px; }
     .hero.compact canvas { display: none; }
-    .faces { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 }
