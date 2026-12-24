@@ -9,7 +9,7 @@ import {
   arrivedWith, daysApart, sameAuthor, sameCurrents, sameMethod, writtenInItsTime,
 } from '@/lib/neighbours';
 import type { Book } from '@/lib/search';
-import { cynefinHits, splitMedium } from '@/lib/taxonomy';
+import { cynefinHits, splitMedium, tetraPoints, tetraReasons } from '@/lib/taxonomy';
 
 type Props = { params: Promise<{ depth: string; slug: string }> };
 
@@ -51,7 +51,7 @@ export default async function BookPage({ params }: Props) {
   const { depth, slug } = await params;
   const { books, booksBySlug, weights } = libraryOf(depth);
   const book = booksBySlug.get(slug)!;
-  // All four weights are zero when no face matches, and no rule places a story: then no glyph.
+  // All four weights are zero when no face matches, a story without a theme rule has no hit: then no glyph.
   const hasFaces = Object.values(book.tetra).some(share => share > 0);
   const hits = cynefinHits(book);
 
@@ -78,8 +78,8 @@ export default async function BookPage({ params }: Props) {
         <section>
           <h2>How this book is placed</h2>
           <div className="placed">
-            {hasFaces && <Tetrahedron shares={book.tetra} />}
-            {hits.length > 0 && <CynefinMap hits={hits} />}
+            {hasFaces && <Tetrahedron shares={book.tetra} points={tetraPoints(book)} said={tetraReasons(book)} />}
+            {hits.length > 0 && <CynefinMap hits={hits} story={book.type === 'Story'} />}
           </div>
         </section>
       )}

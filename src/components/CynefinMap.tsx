@@ -10,21 +10,31 @@ const FIELDS: { domain: Hit['domain']; d: string; x: number; y: number; size?: n
   { domain: 'Confused', x: 216, y: 222, size: 9, d: 'M235.4,164.6 A50,50 0 0 1 164.6,235.4 Z' },
 ];
 
+/** A deliberate placement, a theme's hint, or no rule at all. */
+const GRADES = { placed: 0.85, theme: 0.55, none: 0.25 };
+
 /** "Chaotic, because of theme chaos. Also firing: Complex (theme complexity)." */
-function sentence(hits: Hit[]): string {
+function sentence(hits: Hit[], story: boolean): string {
   const [first] = hits;
   if (first.domain === 'Confused') return 'No rule fires for this book.';
   const reasons = (domain: string) => hits.filter(hit => hit.domain === domain).map(hit => hit.reason).join(' and ');
+  if (story) {
+    const through = [...new Set(hits.map(hit => hit.domain))].map(domain => `${domain} (${reasons(domain)})`);
+    return `A story. Its themes move through ${through.join(' and ')}.`;
+  }
   const others = [...new Set(hits.map(hit => hit.domain))].filter(domain => domain !== first.domain);
   const also = others.map(domain => `${domain} (${reasons(domain)})`).join(', ');
   return `${first.domain}, because of ${reasons(first.domain)}.${also && ` Also firing: ${also}.`}`;
 }
 
-/** One colour; only opacity speaks. `hits` must not be empty: a story gets no map. */
-export function CynefinMap({ hits }: { hits: Hit[] }) {
-  const said = sentence(hits);
-  const opacity = (domain: Hit['domain']) =>
-    domain === hits[0].domain ? 0.85 : hits.some(hit => hit.domain === domain) ? 0.38 : 0.06;
+/** One colour; only opacity speaks. `hits` must not be empty: then there is no map. */
+export function CynefinMap({ hits, story }: { hits: Hit[]; story: boolean }) {
+  const said = sentence(hits, story);
+  // The first hit's domain shows at its grade, any other that fires at half of its own.
+  const opacity = (domain: Hit['domain']) => {
+    const grades = hits.filter(hit => hit.domain === domain).map(hit => GRADES[hit.kind ?? 'none']);
+    return grades.length ? Math.max(...grades) / (domain === hits[0].domain ? 1 : 2) : 0.06;
+  };
   return (
     <div>
       <svg viewBox="0 0 400 400" role="img" aria-label={said}>

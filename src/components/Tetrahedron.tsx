@@ -14,7 +14,7 @@ const FACES: { face: Face; corners: number[]; color: string }[] = [
 ];
 const EYE = 5; // distance of the viewer, in the units of the vertices
 
-function draw(canvas: HTMLCanvasElement, shares: Tetra, t: number) {
+function draw(canvas: HTMLCanvasElement, shares: Tetra, points: Tetra, t: number) {
   const dpr = window.devicePixelRatio || 1;
   const size = canvas.clientWidth;
   if (canvas.width !== Math.round(size * dpr)) canvas.width = canvas.height = Math.round(size * dpr);
@@ -23,7 +23,7 @@ function draw(canvas: HTMLCanvasElement, shares: Tetra, t: number) {
   ctx.clearRect(0, 0, size, size);
 
   const turn = (t * Math.PI * 2) / 16, nod = 0.35 + 0.15 * Math.sin(t * 0.5);
-  const points = VERTICES.map(([x, y, z]): V3 => {
+  const corner = VERTICES.map(([x, y, z]): V3 => {
     const x1 = x * Math.cos(turn) + z * Math.sin(turn), z1 = z * Math.cos(turn) - x * Math.sin(turn);
     return [x1, y * Math.cos(nod) - z1 * Math.sin(nod), y * Math.sin(nod) + z1 * Math.cos(nod)];
   });
@@ -34,7 +34,7 @@ function draw(canvas: HTMLCanvasElement, shares: Tetra, t: number) {
 
   const faces = FACES.map(face => ({
     ...face,
-    center: [0, 1, 2].map(axis => face.corners.reduce((sum, i) => sum + points[i][axis], 0) / 3) as V3,
+    center: [0, 1, 2].map(axis => face.corners.reduce((sum, i) => sum + corner[i][axis], 0) / 3) as V3,
   })).sort((a, b) => a.center[2] - b.center[2]); // painter's order: back to front
 
   ctx.font = `12px ${getComputedStyle(canvas).fontFamily}`;
@@ -44,9 +44,10 @@ function draw(canvas: HTMLCanvasElement, shares: Tetra, t: number) {
   ctx.lineJoin = 'bevel';
   for (const { face, corners, color, center } of faces) {
     ctx.beginPath();
-    for (const i of corners) ctx.lineTo(...project(points[i]));
+    for (const i of corners) ctx.lineTo(...project(corner[i]));
     ctx.closePath();
-    ctx.globalAlpha = 0.05 + 0.8 * shares[face];
+    // Brightness is strength, not share: one point is faint, four or more are full.
+    ctx.globalAlpha = 0.05 + 0.8 * Math.min(1, points[face] / 4);
     ctx.fillStyle = color;
     ctx.fill();
     ctx.globalAlpha = 0.55;
@@ -63,7 +64,7 @@ function draw(canvas: HTMLCanvasElement, shares: Tetra, t: number) {
 }
 
 /** The four faces of a book, turning; still under reduced motion. The legend says it in figures. */
-export function Tetrahedron({ shares }: { shares: Tetra }) {
+export function Tetrahedron({ shares, points, said }: { shares: Tetra; points: Tetra; said: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -71,7 +72,7 @@ export function Tetrahedron({ shares }: { shares: Tetra }) {
     const still = window.matchMedia('(prefers-reduced-motion: reduce)');
     let frame = 0;
     const run = (ms: number) => {
-      draw(canvas, shares, still.matches ? 1 : ms / 1000);
+      draw(canvas, shares, points, still.matches ? 1 : ms / 1000);
       if (!still.matches) frame = requestAnimationFrame(run);
     };
     const restart = () => {
@@ -87,7 +88,7 @@ export function Tetrahedron({ shares }: { shares: Tetra }) {
       observer.disconnect();
       still.removeEventListener('change', restart);
     };
-  }, [shares]);
+  }, [shares, points]);
 
   return (
     <div>
@@ -98,10 +99,11 @@ export function Tetrahedron({ shares }: { shares: Tetra }) {
             <i style={{ background: color }} />
             <span>{face}</span>
             <b><i style={{ width: `${shares[face] * 100}%`, background: color }} /></b>
-            <span>{Math.round(shares[face] * 100)}%</span>
+            <span>{Math.round(shares[face] * 100)} % · {points[face]}</span>
           </li>
         ))}
       </ul>
+      <p className="mono">{said}</p>
     </div>
   );
 }

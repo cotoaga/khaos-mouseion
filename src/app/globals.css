@@ -130,7 +130,7 @@ body:has(> .library) { background: var(--lib-ground); }
   .placed canvas, .placed svg { display: block; width: 100%; aspect-ratio: 1; }
   .placed svg text { font-family: var(--font-mono), monospace; text-anchor: middle; dominant-baseline: middle; }
   .placed p { margin-top: 8px; }
-  .legend li { display: grid; grid-template-columns: 8px 11ch 1fr 4ch; align-items: center; gap: 8px; text-align: right; }
+  .legend li { display: grid; grid-template-columns: 8px 11ch 1fr 9ch; align-items: center; gap: 8px; text-align: right; }
   .legend li > :nth-child(2) { text-align: left; }
   .legend i { height: 8px; }
   .legend b { height: 4px; background: var(--lib-line); }
